@@ -1,4 +1,11 @@
 local ADDON, ns = ...
+local L = ns.L
+
+-- Every widget below takes its label in English and translates it itself (the English text is the
+-- localization key, see Locales.lua), so a new control is translatable without its author having to
+-- remember a wrapper, and a language change re-letters the page in place. Text that is built from a
+-- number or a name is translated where it is formatted instead; re-applying a plain key there would
+-- wipe the value.
 
 local refreshers = {}
 -- Re-reads every control from the saved settings. An error in one control is reported but does not stop the rest.
@@ -9,14 +16,21 @@ local function Refresh()
   end
 end
 ns.RefreshSettings = Refresh
+ns.OnLocaleChange(Refresh)
 
 local BORDER = { 0.6, 0.5, 0.3, 1 }
 local RULE = { 0.55, 0.42, 0.24, 0.8 }
 
+-- Checkbox hit areas, which follow the width of their labels and so have to be measured again
+-- after a language change.
+local hitFits = {}
+ns.OnLocaleChange(function() for i = 1, #hitFits do hitFits[i]() end end)
+
 -- Widgets ----------------------------------------------------------------------
 local function Label(parent, text, x, y, template)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
-  fs:SetPoint("TOPLEFT", x, y); fs:SetText(text); fs:SetJustifyH("LEFT")
+  fs:SetPoint("TOPLEFT", x, y); fs:SetJustifyH("LEFT")
+  ns.LocText(fs, text)
   return fs
 end
 
@@ -37,9 +51,14 @@ local function Check(parent, text, x, y, get, set)
   b:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
   b:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight", "ADD")
   local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  fs:SetPoint("LEFT", b, "RIGHT", 6, 0); fs:SetText(text)
+  fs:SetPoint("LEFT", b, "RIGHT", 6, 0)
+  ns.LocText(fs, text)
   b.label = fs
-  b:SetHitRectInsets(0, -(fs:GetStringWidth() + 6), 0, 0)   -- hovering or clicking the label counts too
+  -- Hovering or clicking the label counts too, so the hit area has to match the text, whose width
+  -- changes with the language.
+  local function FitHit() b:SetHitRectInsets(0, -(fs:GetStringWidth() + 6), 0, 0) end
+  FitHit()
+  hitFits[#hitFits + 1] = FitHit
   b:SetScript("OnClick", function(self) set(self:GetChecked() and true or false); Refresh() end)
   refreshers[#refreshers + 1] = function() b:SetChecked(get()) end
   b.Dim = function(off)   -- grey out and block clicks (used for options that need something else enabled)
@@ -53,17 +72,29 @@ end
 -- A standard button.
 local function Button(parent, text, x, y, w, fn)
   local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  btn:SetSize(w, 24); btn:SetPoint("TOPLEFT", x, y); btn:SetText(text)
+  btn:SetSize(w, 24); btn:SetPoint("TOPLEFT", x, y)
+  ns.LocText(btn, text)
   btn:SetScript("OnClick", fn)
   return btn
+end
+
+-- One line of tooltip text: an English key, or a function returning a finished line for wording that
+-- is put together from other values. Either way it is worked out when the tooltip opens, so the
+-- tooltip is always in the language in use.
+local function TipText(v)
+  if type(v) == "function" then
+    local ok, s = pcall(v)
+    return ok and s or ""
+  end
+  return L[v]
 end
 
 -- Plain hover tooltip for a control: a white title and a wrapped grey explanation.
 local function HoverTip(w, title, body, anchor)
   w:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, anchor or "ANCHOR_RIGHT")
-    GameTooltip:SetText(title, 1, 1, 1)
-    GameTooltip:AddLine(body, 0.8, 0.8, 0.8, true)
+    GameTooltip:SetText(TipText(title), 1, 1, 1)
+    GameTooltip:AddLine(TipText(body), 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end)
   w:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -108,8 +139,8 @@ local function Slider(parent, text, x, y, width, minv, maxv, step, get, set, fmt
     box:SetScript("OnEnter", function(self)
       setBorder({ 1, 0.82, 0, 1 })
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine("Click To Type A Value", 1, 1, 1)
-      if default ~= nil then GameTooltip:AddLine("Default: " .. fmt(default), 0.7, 0.7, 0.7) end
+      GameTooltip:AddLine(L["Click To Type A Value"], 1, 1, 1)
+      if default ~= nil then GameTooltip:AddLine(format(L["Default: %s"], fmt(default)), 0.7, 0.7, 0.7) end
       GameTooltip:Show()
     end)
     box:SetScript("OnLeave", function()
@@ -195,8 +226,11 @@ local function ColorRow(parent, text, key, x, y, noAlpha)
   border:SetColorTexture(unpack(BORDER))
   local tex = sw:CreateTexture(nil, "ARTWORK"); tex:SetAllPoints()
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  fs:SetPoint("LEFT", sw, "RIGHT", 8, 0); fs:SetWidth(108); fs:SetJustifyH("LEFT"); fs:SetText(text)
-  if COLOR_TIPS[key] then HoverTip(sw, text, COLOR_TIPS[key] .. " Click to pick a color; the slider sets its opacity.") end
+  fs:SetPoint("LEFT", sw, "RIGHT", 8, 0); fs:SetWidth(108); fs:SetJustifyH("LEFT")
+  ns.LocText(fs, text)
+  if COLOR_TIPS[key] then
+    HoverTip(sw, text, function() return L[COLOR_TIPS[key]] .. " " .. L["Click to pick a color; the slider sets its opacity."] end)
+  end
   sw:SetScript("OnClick", function()
     local c = ns.db[key]
     local prev = { c[1], c[2], c[3] }
@@ -212,7 +246,9 @@ local function ColorRow(parent, text, key, x, y, noAlpha)
   local op = noAlpha and { Dim = function() end } or Slider(parent, nil, x + 144, y - 4, 44, 0, 1, 0.05,
     function() return ns.db[key][4] end,
     function(v) ns.db[key][4] = v; ns.Apply() end, Pct, false)
-  if not noAlpha and COLOR_TIPS[key] then HoverTip(op, text .. " Opacity", "How solid this color is. 100% is fully opaque, 0% hides it.") end
+  if not noAlpha and COLOR_TIPS[key] then
+    HoverTip(op, function() return format(L["%s Opacity"], L[text]) end, "How solid this color is. 100% is fully opaque, 0% hides it.")
+  end
   sw.Dim = function(off)   -- locked while Daylight controls the colors
     sw:SetEnabled(not off); sw:SetAlpha(off and 0.4 or 1)
     local v = off and 0.45 or 1
@@ -367,7 +403,7 @@ local function GetDialog()
     local msg = f.onYes and f.onYes(e:GetText() or "")
     if msg then f.err:SetText(msg) else f:Hide() end
   end
-  f.yes = Button(f, "OK", 0, 0, 100, accept)
+  f.yes = Button(f, "", 0, 0, 100, accept)   -- every dialog sets its own accept label in ShowDialog
   f.yes:ClearAllPoints(); f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 14)
   f.no = Button(f, "Cancel", 0, 0, 100, function() f:Hide() end)
   f.no:ClearAllPoints(); f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 14)
@@ -391,7 +427,7 @@ local function ShowDialog(opts)
   f.pendingOverwrite = nil
   f.err:SetText("")
   f.edit:SetMaxLetters(opts.maxLetters or 24)   -- set before the text: theme codes are long
-  f.yes:SetText(opts.yes or "OK")
+  f.yes:SetText(opts.yes or L["OK"])
   local h = 14 + f.text:GetStringHeight() + 10 + 16 + 24 + 14
   if opts.edit then
     f.edit:Show(); f.edit:SetText(opts.default or ""); h = h + 22 + 6 + 14
@@ -479,6 +515,7 @@ local function ListDropdown(parent, x, y, width, getLabel, getItems, onPick, pop
   update()
   return btn, popup, update
 end
+ns.UI.Dropdown = ListDropdown   -- the setup tour uses the same dropdown for its language picker
 
 -- Panel ----------------------------------------------------------------------------
 -- Marker menu ----------------------------------------------------------------------------
@@ -515,7 +552,7 @@ local function BuildMarkerMenu()
     local ab = adv:CreateTexture(nil, "BACKGROUND", nil, -1)
     ab:SetPoint("TOPLEFT", -1, 1); ab:SetPoint("BOTTOMRIGHT", 1, -1); ab:SetColorTexture(unpack(BORDER))
     local ag = adv:CreateTexture(nil, "BACKGROUND"); ag:SetAllPoints(); ag:SetColorTexture(0.06, 0.06, 0.07, 0.97)
-    local at = adv:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); at:SetPoint("TOPLEFT", 14, -12); at:SetText("ADVANCED")
+    local at = adv:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"); at:SetPoint("TOPLEFT", 14, -12); ns.LocText(at, "ADVANCED")
     local ar = adv:CreateTexture(nil, "ARTWORK")
     ar:SetPoint("TOPLEFT", 14, -36); ar:SetSize(472, 1); ar:SetColorTexture(unpack(RULE))
   end
@@ -526,8 +563,8 @@ local function BuildMarkerMenu()
     w:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(f, "ANCHOR_NONE")
       GameTooltip:SetPoint("TOPLEFT", f, "TOPRIGHT", 6, 0)
-      GameTooltip:AddLine(title, 1, 0.82, 0)
-      GameTooltip:AddLine(text, 1, 1, 1, true)
+      GameTooltip:AddLine(L[title], 1, 0.82, 0)
+      GameTooltip:AddLine(L[text], 1, 1, 1, true)
       local more = extra and extra()
       if more then GameTooltip:AddLine(" "); GameTooltip:AddLine(more, 1, 0.55, 0.3, true) end
       GameTooltip:Show()
@@ -553,13 +590,13 @@ local function BuildMarkerMenu()
   local function DataWarn(kind)
     if kind == "rare" then
       local _, readable = ns.RareStatus()
-      if not readable then return "Grand Compass HUD's rare NPC data did not load. Reinstall Grand Compass HUD." end
+      if not readable then return L["Grand Compass HUD's rare NPC data did not load. Reinstall Grand Compass HUD."] end
       return nil
     end
     local s = ns.GatherSources()
     local n = (s.built and s.built.counts and s.built.counts[kind] or 0) + (s.own and s.own.counts and s.own.counts[kind] or 0)
     if n > 0 then return nil end
-    return "Grand Compass HUD's data has no entries for this, so nothing will show except spots you gather yourself. Reinstall Grand Compass HUD, or press Refresh Gathering Data in this menu if GatherLite or GatherMate2 is installed."
+    return L["Grand Compass HUD's data has no entries for this, so nothing will show except spots you gather yourself. Reinstall Grand Compass HUD, or press Refresh Gathering Data in this menu if GatherLite or GatherMate2 is installed."]
   end
   local function C(text, key, y, tip, extra)
     local g2, s2 = opt(key)
@@ -592,16 +629,15 @@ local function BuildMarkerMenu()
     local Qe = _G.Questie
     if not (Qe and ns.db.mk_questie ~= false and type(Qe.db) == "table" and type(Qe.db.profile) == "table") then return end
     local p = Qe.db.profile
-    local where = "In Questie's options (/questie), Icons tab, tick "
-    if p.enabled == false then return "Questie's icons are turned off. " .. where .. "Enable Icons." end
+    if p.enabled == false then return L["Questie's icons are turned off. In Questie's options (/questie), Icons tab, tick Enable Icons."] end
     if p.enableMapIcons == false and p.enableMiniMapIcons == false then
-      return "Questie's map and minimap icons are both turned off. " .. where .. "Enable Map Icons or Enable Minimap Icons."
+      return L["Questie's map and minimap icons are both turned off. In Questie's options (/questie), Icons tab, tick Enable Map Icons or Enable Minimap Icons."]
     end
     if kind == "giver" and (p.enableAvailable == false or p.showAvailableQuests == false) then
-      return "Questie is hiding available quests, so Grand Compass HUD never receives them. " .. where .. "Available Normal Quests."
+      return L["Questie is hiding available quests, so Grand Compass HUD never receives them. In Questie's options (/questie), Icons tab, tick Available Normal Quests."]
     end
-    if kind == "objective" and p.enableObjectives == false then return "Questie is hiding quest objectives. " .. where .. "Objectives." end
-    if kind == "turnin" and p.enableTurnins == false then return "Questie is hiding turn-ins. " .. where .. "Completed Quests." end
+    if kind == "objective" and p.enableObjectives == false then return L["Questie is hiding quest objectives. In Questie's options (/questie), Icons tab, tick Objectives."] end
+    if kind == "turnin" and p.enableTurnins == false then return L["Questie is hiding turn-ins. In Questie's options (/questie), Icons tab, tick Completed Quests."] end
   end
   local function Section(text, y) Header(adv, text, 14, y, 224) end
 
@@ -642,7 +678,7 @@ local function BuildMarkerMenu()
   C("Ore", "mk_ore", -383,
     "Ore vein positions built into Grand Compass HUD (see Data Sources), plus any a refresh added, plus spots where you mined yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live veins, so a spot can be empty until the vein respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Chests / Containers", "mk_containers", -406,
-    "Chest and container positions built into Grand Compass HUD plus spots where you opened something with the Opening cast. The nearest 8 show on the bar and grow as you get closer. A chest you have opened comes back after 20 minutes. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
+    "Chest positions built into Grand Compass HUD plus chests you opened yourself. Only chests, lockboxes, footlockers and strongboxes count: clams, plants, apples, hay bales and other objects are never shown here, and opening them does not add a spot. The nearest 8 show on the bar and grow as you get closer. A chest you have opened comes back after 20 minutes. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
   C("Only Show Next Node", "mk_gnextOnly", -429,
     "Hides every herb, ore and chest icon except the large Next Node pointer, for a cleaner bar. It does nothing while Next Node is off. The pointer still moves on to the next closest node once you reach or skip one.")
   C("Switch Message", "mk_switchToast", -452,
@@ -650,8 +686,8 @@ local function BuildMarkerMenu()
   Section("Questie", -50)
   local qs = Label(adv, "", 14, -76, "GameFontHighlightSmall")
   refreshers[#refreshers + 1] = function()
-    if _G.Questie then qs:SetText("Questie detected"); qs:SetTextColor(0.4, 0.9, 0.4)
-    else qs:SetText("Questie not detected"); qs:SetTextColor(0.65, 0.65, 0.65) end
+    if _G.Questie then qs:SetText(L["Questie detected"]); qs:SetTextColor(0.4, 0.9, 0.4)
+    else qs:SetText(L["Questie not detected"]); qs:SetTextColor(0.65, 0.65, 0.65) end
   end
   local useQ = C("Use Questie Markers", "mk_questie", -94,
     "When Questie is installed, quest objectives, turn-ins and quest givers come from Questie's map icons instead of the game's. Turned on automatically once Questie is detected. Untick it to go back to the game's own quest markers. Quest Objectives and Quest Givers above still decide which kinds show.")
@@ -687,9 +723,12 @@ local function BuildMarkerMenu()
     ns.db.mk_advanced = on and true or false
     adv:SetShown(on)
     f:SetClampRectInsets(on and -506 or 0, 0, 0, 0)
-    if advBtn then advBtn:SetText(on and "Advanced <" or "Advanced") end
+    if advBtn then advBtn:SetText(on and L["Advanced <"] or L["Advanced"]) end
   end
-  advBtn = Button(f, "Advanced", 232, -8, 92, function() SetAdvanced(not (ns.db.mk_advanced == true)) end)
+  advBtn = Button(f, "", 232, -8, 92, function() SetAdvanced(not (ns.db.mk_advanced == true)) end)
+  -- Its face says whether the panel is open, so it is set from the saved state rather than fixed
+  -- when the button is built.
+  refreshers[#refreshers + 1] = function() SetAdvanced(ns.db.mk_advanced == true) end
   Tip(advBtn, "Advanced", "Shows or hides the second panel beside this menu: Questie, display, icon style, party, fading and the option to delete Grand Compass HUD's imported gathering data. Most players only need this menu.")
   Tip(Button(f, "Theme Settings", 330, -8, 100, function()
     f:Hide()
@@ -786,14 +825,14 @@ local function BuildMarkerMenu()
   refreshers[#refreshers + 1] = function()
     local n = 0
     for _, w in ipairs(FADE_WHEN) do if ns.db[w[1]] then n = n + 1 end end
-    whenBtn:SetText("Show When: " .. (n > 0 and (n .. " selected") or "None"))
+    whenBtn:SetText(n > 0 and format(L["Show When: %d selected"], n) or L["Show When: None"])
     whenBtn:SetEnabled(ns.db.fadeOn == true)
     if not ns.db.fadeOn then whenPop:Hide() end
   end
-  local masterS = Slider(adv, "Master Opacity", X, -520, 130, 0.2, 1, 0.05,
+  local masterS = Slider(adv, "Master Opacity", X, -548, 130, 0.2, 1, 0.05,
     function() return ns.db.masterAlpha or 1 end, function(v) ns.db.masterAlpha = v end, Pct, true, 100, nil, ns.defaults.masterAlpha)
   Tip(masterS, "Master Opacity", "How solid the whole bar is, markers and XP fill included. It applies all the time, whether or not fading is on. Background Opacity in the settings page only changes the background.")
-  local fadedS = Slider(adv, "Faded Opacity", X, -568, 130, 0, 1, 0.05,
+  local fadedS = Slider(adv, "Faded Opacity", X, -596, 130, 0, 1, 0.05,
     function() return ns.db.fadeAlpha or 0 end, function(v) ns.db.fadeAlpha = v end, Pct, true, 100, nil, ns.defaults.fadeAlpha)
   Tip(fadedS, "Faded Opacity", "How solid the bar is while it is faded out. 0% hides it completely until something in Show When happens, or until you move the mouse over where it sits. It never goes above Master Opacity.")
   refreshers[#refreshers + 1] = function() fadedS.Dim(not ns.db.fadeOn) end
@@ -815,15 +854,20 @@ local function BuildMarkerMenu()
     Refresh()
   end)
   Tip(importBtn, "Refresh Gathering Data", "Grand Compass HUD ships with herb, ore and chest positions already built in, so this is optional. Pressing it reads the nodes GatherLite and GatherMate2 (with GatherMate2_Data) hold on your computer and saves the ones the built-in data does not have, such as nodes you found yourself or newer than this release. Nothing is removed, and GatherLite and GatherMate2 are never changed. If a GatherLite tracking type is off, it is switched on only while the nodes are read and then put back. Nothing imports by itself: the setup tour (/gcompass install) or this button does it.",
-    function() local s = ns.GatherSources(); if not (s.gm2 or s.gl) then return "Neither GatherLite nor GatherMate2 was detected, so there is nothing to add." end end)
+    function() local s = ns.GatherSources(); if not (s.gm2 or s.gl) then return L["Neither GatherLite nor GatherMate2 was detected, so there is nothing to add."] end end)
   StaticPopupDialogs["GCH_DELETE_GATHER"] = {
-    text = "Delete the extra herb, ore and chest nodes a refresh added? The data that ships with Grand Compass HUD, GatherLite and GatherMate2 are not touched, and Refresh Gathering Data brings them back.",
-    button1 = DELETE or "Delete", button2 = CANCEL or "Cancel",
+    text = "",   -- set in ShowDeleteGather, so the wording follows the chosen language
+    button1 = DELETE or L["Delete"], button2 = CANCEL or L["Cancel"],
     OnAccept = function() ns.ClearGatherData(); Refresh() end,
     OnShow = function(self) self:SetFrameStrata("TOOLTIP"); self:Raise() end,   -- the settings menus sit in FULLSCREEN_DIALOG, above the popup's own strata
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
   }
-  local deleteBtn = Button(adv, "Delete Refreshed Gathering Data", 14, -636, 224, function() StaticPopup_Show("GCH_DELETE_GATHER") end)
+  -- Asks before deleting the extra nodes a refresh added.
+  local function ShowDeleteGather()
+    StaticPopupDialogs["GCH_DELETE_GATHER"].text = L["Delete the extra herb, ore and chest nodes a refresh added? The data that ships with Grand Compass HUD, GatherLite and GatherMate2 are not touched, and Refresh Gathering Data brings them back."]
+    StaticPopup_Show("GCH_DELETE_GATHER")
+  end
+  local deleteBtn = Button(adv, "Delete Refreshed Gathering Data", 14, -636, 224, ShowDeleteGather)
   Tip(deleteBtn, "Delete Refreshed Data", "Erases the extra herb, ore and chest nodes a Refresh Gathering Data added to your saved data. The data that ships with Grand Compass HUD stays, so the markers keep working. Nodes inside GatherLite and GatherMate2 are never touched. Press Refresh Gathering Data to add them again.")
   refreshers[#refreshers + 1] = function() deleteBtn:SetEnabled(ns.db.gdata ~= nil) end
   local nextChk = Check(f, "Next Node", 14, -255, function() return ns.db.mk_gnext ~= false end,
@@ -856,29 +900,29 @@ local function BuildMarkerMenu()
       if good then srcRows[i]:SetTextColor(0.4, 0.9, 0.4) else srcRows[i]:SetTextColor(0.65, 0.65, 0.65) end
     end
     local b = s.built
-    Row(1, "Node data (built in" .. (b and (", " .. b.at) or "") .. ")", b and format("%d herbs, %d ore, %d chests", b.counts.herb, b.counts.ore, b.counts.box) or "missing", b ~= nil)
+    Row(1, b and format(L["Node data (built in, %s)"], b.at) or L["Node data (built in)"], b and format(L["%d herbs, %d ore, %d chests"], b.counts.herb, b.counts.ore, b.counts.box) or L["missing"], b ~= nil)
     local _, readable, count = ns.RareStatus()
-    Row(2, "Rare NPC data (built in)", readable and format("%d rares", count) or "missing", readable)
+    Row(2, L["Rare NPC data (built in)"], readable and format(L["%d rares"], count) or L["missing"], readable)
     local found = {}
     if s.gl then found[#found + 1] = "GatherLite" end
-    if s.gm2 and s.data then found[#found + 1] = "GatherMate2" elseif s.gm2 then found[#found + 1] = "GatherMate2 (no GatherMate2_Data)" end
-    Row(3, "Optional refresh sources", #found > 0 and table.concat(found, ", ") .. " found" or "none found", #found > 0)
+    if s.gm2 and s.data then found[#found + 1] = "GatherMate2" elseif s.gm2 then found[#found + 1] = L["GatherMate2 (no GatherMate2_Data)"] end
+    Row(3, L["Optional refresh sources"], #found > 0 and format(L["%s found"], table.concat(found, ", ")) or L["none found"], #found > 0)
     rsChk:SetShown(readable)
     local lines = {}
     if s.gl and (s.gm2 or s.data) then
-      lines[#lines + 1] = "|cffffb347GatherLite and GatherMate2 overlap and can interfere with each other. Consider disabling GatherMate2 in the AddOns list.|r"
+      lines[#lines + 1] = L["|cffffb347GatherLite and GatherMate2 overlap and can interfere with each other. Consider disabling GatherMate2 in the AddOns list.|r"]
     end
     note:SetText(table.concat(lines, "\n"))
     local g = s.own
     if g then
-      own:SetText(format("Refreshed extras: %d herbs, %d ore, %d chests (%s)", g.counts.herb, g.counts.ore, g.counts.box, g.at)); own:SetTextColor(0.4, 0.9, 0.4)
+      own:SetText(format(L["Refreshed extras: %d herbs, %d ore, %d chests (%s)"], g.counts.herb, g.counts.ore, g.counts.box, g.at)); own:SetTextColor(0.4, 0.9, 0.4)
     else
-      own:SetText("No extras added. Refresh Gathering Data is optional."); own:SetTextColor(0.65, 0.65, 0.65)
+      own:SetText(L["No extras added. Refresh Gathering Data is optional."]); own:SetTextColor(0.65, 0.65, 0.65)
     end
     if s.gm2 or s.gl then importBtn:Enable() else importBtn:Disable() end
     local label = KIND_CYCLE[1][2]
     for _, k in ipairs(KIND_CYCLE) do if k[1] == ns.db.mk_gnextKind then label = k[2] end end
-    kindBtn:SetText(label)
+    kindBtn:SetText(L[label])
   end
 
   -- Walking routes: the Next Node and the tracked quest can follow a walking route from another addon. Part of Data Sources.
@@ -900,7 +944,7 @@ local function BuildMarkerMenu()
   HoverTip(warnChk, "Warn when several are on", "Prints one line in chat at login when more than one of Grand Navigator, Shortest Path Forever and PathLab is switched on. Each of them draws its own line and waypoint, so running two at once is rarely what you want.", "ANCHOR_RIGHT")
   refreshers[#refreshers + 1] = function()
     local choice = ns.db.pathProvider or "auto"
-    for _, p in ipairs(PROV) do if p[1] == choice then provBtn:SetText(p[2]) end end
+    for _, p in ipairs(PROV) do if p[1] == choice then provBtn:SetText(L[p[2]]) end end
     provStatus:SetText(table.concat(ns.Path.Status(), "\n"))
   end
 
@@ -909,10 +953,11 @@ local function BuildMarkerMenu()
   Label(f, "Copy URL:", 14, -724, "GameFontHighlightSmall"):SetTextColor(0.65, 0.65, 0.65)
   local function UrlButton(label, url, x, y)
     local b = Button(f, label, x, y, 154, function()
-      ShowDialog({ text = label .. ": press Ctrl+C to copy the CurseForge address, then paste it into a browser.", edit = true, default = url,
-        maxLetters = 200, yes = "Close", onYes = function() return nil end })
+      ShowDialog({ text = format(L["%s: press Ctrl+C to copy the CurseForge address, then paste it into a browser."], label), edit = true, default = url,
+        maxLetters = 200, yes = L["Close"], onYes = function() return nil end })
     end)
-    HoverTip(b, "Copy URL: " .. label, "Shows the CurseForge address of " .. label .. " in a box with the text already selected. Press Ctrl+C to copy it and paste it into a browser. Nothing is downloaded or changed.", "ANCHOR_RIGHT")
+    HoverTip(b, function() return format(L["Copy URL: %s"], label) end,
+      function() return format(L["Shows the CurseForge address of %s in a box with the text already selected. Press Ctrl+C to copy it and paste it into a browser. Nothing is downloaded or changed."], label) end, "ANCHOR_RIGHT")
   end
   UrlButton("GatherLite", "https://www.curseforge.com/wow/addons/gatherlite", 14, -742)
   UrlButton("GatherMate2", "https://www.curseforge.com/wow/addons/gathermate2", 171, -742)
@@ -961,24 +1006,28 @@ function ns.BuildSettings()
   local function tip(btn, title, body, anchor)
     btn:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, anchor or "ANCHOR_BOTTOM")
-      GameTooltip:SetText(title, 1, 1, 1)
-      GameTooltip:AddLine(body, 0.8, 0.8, 0.8, true)
+      GameTooltip:SetText(TipText(title), 1, 1, 1)
+      GameTooltip:AddLine(TipText(body), 0.8, 0.8, 0.8, true)
       GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
   themeBtn, themePopup, themeUpdate = ListDropdown(panel, 316, -12, 124,
-    function() if ns.DaylightOn() then return "Daylight (Auto Colors)" end return ns.MatchTheme() or "Custom (Unsaved)" end,
+    function()
+      if ns.DaylightOn() then return L["Daylight (Auto Colors)"] end
+      local match = ns.MatchTheme()
+      return match and ns.ThemeLabel(match) or L["Custom (Unsaved)"]
+    end,
     function()
       local match = ns.MatchTheme()
       local items = {}
       local user = ns.UserThemeNames()
       if #user > 0 then
-        items[#items + 1] = { text = "Saved", header = true }
+        items[#items + 1] = { text = L["Saved"], header = true }
         for _, n in ipairs(user) do items[#items + 1] = { text = n, value = n, selected = (n == match) } end
       end
-      items[#items + 1] = { text = "Built-In", header = true }
-      for _, n in ipairs(ns.BuiltinNames) do items[#items + 1] = { text = n, value = n, selected = (n == match) } end
+      items[#items + 1] = { text = L["Built-In"], header = true }
+      for _, n in ipairs(ns.BuiltinNames) do items[#items + 1] = { text = ns.ThemeLabel(n), value = n, selected = (n == match) } end
       return items
     end,
     function(name) ns.ApplyTheme(name) end,
@@ -988,15 +1037,15 @@ function ns.BuildSettings()
   saveBtn = Button(panel, "Save", 472, -12, 56, function()
     if ns.MatchTheme() then return end    -- identical to an existing theme: nothing to save
     ShowDialog({
-      text = "Name your new theme:", edit = true, default = "", yes = "Save",
+      text = L["Name your new theme:"], edit = true, default = "", yes = L["Save"],
       onYes = function(name)
         name = strtrim(name)
-        if name == "" then return "Enter a name." end
-        if ns.IsBuiltin(name) then return "That name belongs to a built-in theme." end
+        if name == "" then return L["Enter a name."] end
+        if ns.IsBuiltin(name) then return L["That name belongs to a built-in theme."] end
         local f = GetDialog()
         if ns.db.themes[name] and f.pendingOverwrite ~= name then
           f.pendingOverwrite = name
-          return "A theme with that name exists. Press Save again to overwrite it."
+          return L["A theme with that name exists. Press Save again to overwrite it."]
         end
         ns.SaveTheme(name)
         Refresh()
@@ -1009,7 +1058,7 @@ function ns.BuildSettings()
     local name = ns.MatchTheme()
     if not name or ns.IsBuiltin(name) then return end
     ShowDialog({
-      text = 'Delete theme "' .. name .. '"?', yes = "Delete",
+      text = format(L['Delete theme "%s"?'], ns.ThemeLabel(name)), yes = L["Delete"],
       onYes = function() ns.DeleteTheme(name); Refresh() end,
     })
   end)
@@ -1019,20 +1068,20 @@ function ns.BuildSettings()
   local exportBtn = Button(panel, "Export", 532, -40, 60, function()
     local name = ns.MatchTheme()
     ShowDialog({
-      text = (name and ('Theme "' .. name .. '"') or "Your current look") .. ": press Ctrl+C to copy this code, then share it.",
-      edit = true, default = ns.ExportTheme(name), yes = "Done", maxLetters = 0,
+      text = format(L["%s: press Ctrl+C to copy this code, then share it."], name and format(L['Theme "%s"'], ns.ThemeLabel(name)) or L["Your current look"]),
+      edit = true, default = ns.ExportTheme(name), yes = L["Done"], maxLetters = 0,
       onYes = function() return nil end,
     })
   end)
   tip(exportBtn, "Export Theme", "Shows a code for the selected theme (or your current look if it matches no theme). Copy it with Ctrl+C to share it. Anyone can paste it into Import.")
   local importBtn = Button(panel, "Import", 472, -40, 56, function()
     ShowDialog({
-      text = "Paste a theme code (Ctrl+V):", edit = true, default = "", yes = "Import", maxLetters = 0,
+      text = L["Paste a theme code (Ctrl+V):"], edit = true, default = "", yes = L["Import"], maxLetters = 0,
       onYes = function(code)
         local name, err = ns.ImportTheme(code)
         if not name then return err end
         Refresh()
-        print("|cffd9bf4dGrand Compass HUD:|r Imported theme \"" .. name .. "\". Pick it from the Theme list to use it.")
+        print("|cffd9bf4dGrand Compass HUD:|r " .. format(L["Imported theme \"%s\". Pick it from the Theme list to use it."], name))
       end,
     })
   end)
@@ -1069,7 +1118,7 @@ function ns.BuildSettings()
   dayChk:SetHitRectInsets(0, -200, 0, 0)
   tip(dayChk, "Daylight: Auto Colors", "Colors follow the game's clock, changing every half hour: pale blue noon, warm golden hour, purple dusk, deep blue night. While it is on, every color control is greyed out and the theme list shows Daylight. Layout, fonts and icons are unaffected. Untick it to get your previous colors back. Picking a theme also turns it off.", "ANCHOR_BOTTOM")
   refreshers[#refreshers + 1] = function()
-    dayChk.label:SetText(ns.DaylightOn() and "Daylight On: Colors Locked" or "Daylight: Auto Colors")
+    dayChk.label:SetText(ns.DaylightOn() and L["Daylight On: Colors Locked"] or L["Daylight: Auto Colors"])
     local on = ns.DaylightOn()
     for _, r in ipairs(colorRows) do r.Dim(on) end
     dayChk.label:SetTextColor(on and 1 or 1, on and 0.82 or 1, on and 0.2 or 1)
@@ -1100,6 +1149,18 @@ function ns.BuildSettings()
   S("XP Fill Strength", "xpFillStrength", 0, 1, 0.05, Pct, nil, "How strong the XP fill's color is. Only has an effect while the XP Bar is on.")
   S("Text Outline (0 = Off)", "outlineWidth", 0, 2, 1, Plain, nil, "The thickness of the dark outline around text, in pixels. 0 turns the outline off.")
 
+  -- Language sits at the foot of this column, in the space the sliders leave. It is a setting like
+  -- any other: picking one takes effect at once, no reload.
+  Label(panel, "Language", ax, -547, "GameFontNormal")
+  local langBtn, langPopup, langUpdate = ListDropdown(panel, ax + 76, -542, 120,
+    ns.LanguageLabel, ns.LanguageList,
+    function(code) ns.SetLanguage(code) end,
+    "GCHLanguagePopup", 190)
+  HoverTip(langBtn, "Language",
+    "The language Grand Compass HUD's own labels, tooltips and messages are written in. Automatic follows the language your game client runs in, which is what most players want. Nothing in the game itself changes, and nothing you have saved changes: theme names you typed stay exactly as you typed them.",
+    "ANCHOR_RIGHT")
+  refreshers[#refreshers + 1] = langUpdate
+
   -- Column B: display toggles + position -----------------------------------------
   local ROW = 24   -- vertical step for every checkbox and color row, in all columns, so the spacing matches
   local bx = 228
@@ -1126,8 +1187,8 @@ function ns.BuildSettings()
     function(v)
       if v then db.rightClickMenu = true; return end
       ShowDialog({
-        text = "Warning: very important functionality is locked behind the right-click menu: unlocking and moving the bar, centering it, and every quest, rare, treasure and gathering marker option.\n\nIf you turn it off, /gcompass unlock, /gcompass lock, /gcompass center and /gcompass menu still work.",
-        yes = "Disable",
+        text = L["Warning: very important functionality is locked behind the right-click menu: unlocking and moving the bar, centering it, and every quest, rare, treasure and gathering marker option.\n\nIf you turn it off, /gcompass unlock, /gcompass lock, /gcompass center and /gcompass menu still work."],
+        yes = L["Disable"],
         onYes = function() db.rightClickMenu = false; Refresh() end,
       })
     end)   -- cancelling leaves the setting unchanged, and the Refresh after this click re-ticks the box
@@ -1158,9 +1219,9 @@ function ns.BuildSettings()
     refreshers[#refreshers + 1] = function()
       local label = list[1][2]
       for _, f in ipairs(list) do if f[1] == db[key] then label = f[2] end end
-      btn:SetText(label)
+      btn:SetText(L[label])
     end
-    tip(btn, title, body .. " Click to switch to the next option.", "ANCHOR_RIGHT")
+    tip(btn, title, function() return L[body] .. " " .. L["Click to switch to the next option."] end, "ANCHOR_RIGHT")
     return btn
   end
   Cycler({ { "fadeCenter", "Style: Fade From Center" }, { "fadeBottom", "Style: Fade From Bottom" }, { "fadeTop", "Style: Fade From Top" },
@@ -1226,17 +1287,17 @@ function ns.BuildSettings()
     "Reset All Settings", "Puts every Grand Compass HUD setting back to the defaults, including Daylight and marker options. Your saved themes, recorded gathering spots and Grand Compass HUD's imported gathering data are kept.", "ANCHOR_TOP")
   local xpBtn
   xpBtn = Button(panel, "", 444, -588, 190, function()
-    if not ns.BlizzXPFound() then print("|cffd9bf4dGrand Compass HUD:|r could not find the default XP bar on this client."); return end
+    if not ns.BlizzXPFound() then print("|cffd9bf4dGrand Compass HUD:|r " .. L["could not find the default XP bar on this client."]); return end
     ns.db.hideBlizzXP = not ns.db.hideBlizzXP
     ns.ApplyBlizzXP()
     Refresh()
   end)
-  refreshers[#refreshers + 1] = function() xpBtn:SetText("Default XP Bar: " .. (ns.db.hideBlizzXP and "Hidden" or "Shown")) end
+  refreshers[#refreshers + 1] = function() xpBtn:SetText(format(L["Default XP Bar: %s"], ns.db.hideBlizzXP and L["Hidden"] or L["Shown"])) end
   tip(xpBtn, "Default XP Bar", "Shows or hides the game's own experience bar at the bottom of the screen. Grand Compass HUD includes its own XP tracker (the fill on the bar, with the numbers when you hover it; see XP Bar + Hover Tooltip), so hiding the default one avoids showing the same thing twice. Keep that option on if you hide this bar.", "ANCHOR_TOP")
 
   panel:SetScript("OnShow", Refresh)
   panel:SetScript("OnHide", function()
-    popup:Hide(); themePopup:Hide()
+    popup:Hide(); themePopup:Hide(); langPopup:Hide()
     if dialog then dialog:Hide() end
   end)
   local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)

@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 -- Markers: icons on the compass that point toward quests, rares/treasures and gathering spots.
 --
@@ -113,9 +114,9 @@ local function QuestieReady()
   local Qe = _G.Questie
   if not (type(Qe) == "table" and type(Qe.API) == "table" and Qe.API.isReady) then return end
   if not Q.map then
-    local L = _G.QuestieLoader
-    if type(L) == "table" and L.ImportModule then
-      Q.map = Try(L.ImportModule, L, "QuestieMap")
+    local loader = _G.QuestieLoader
+    if type(loader) == "table" and loader.ImportModule then
+      Q.map = Try(loader.ImportModule, loader, "QuestieMap")
     end
     if type(Q.map) ~= "table" then Q.map = nil; return end
   end
@@ -215,7 +216,7 @@ local function AddTracked(pm)
     if pt and pt.uiMapID and pt.position then
       local x, y = XY(pt.position)
       if x then
-        targets[#targets + 1] = { kind = "tracked", mapID = pt.uiMapID, x = x, y = y, label = "Waypoint", primary = true }
+        targets[#targets + 1] = { kind = "tracked", key = "tracked:wp", mapID = pt.uiMapID, x = x, y = y, label = L["Waypoint"], primary = true }
         return
       end
     end
@@ -225,8 +226,8 @@ local function AddTracked(pm)
     local mapID, x, y = QuestWaypoint(qid, pm)
     if mapID then
       trackedQuest = qid
-      trackedT = { kind = "tracked", mapID = mapID, x = x, y = y, primary = true, questID = qid,
-        label = Try(C_QuestLog.GetTitleForQuestID, qid) or "Tracked Quest" }
+      trackedT = { kind = "tracked", key = "quest:" .. qid, mapID = mapID, x = x, y = y, primary = true, questID = qid,
+        label = Try(C_QuestLog.GetTitleForQuestID, qid) or L["Tracked Quest"] }
       targets[#targets + 1] = trackedT
     end
   end
@@ -249,7 +250,7 @@ local function AddQuests(chain)
             kind = "giver"
           end
           if kind and On(kind) then
-            targets[#targets + 1] = { kind = kind, mapID = mapID, x = q.x, y = q.y, questID = qid,
+            targets[#targets + 1] = { kind = kind, key = "qpoi:" .. qid, mapID = mapID, x = q.x, y = q.y, questID = qid,
               label = Try(C_QuestLog.GetTitleForQuestID, qid) }
           end
         end
@@ -302,6 +303,7 @@ local function AddQuestie(chain, focus)
               t.gq, t.gi = qid, d.Icon
               t.group = "q" .. qid .. ":" .. tostring(d.Icon)
             end
+            t.key = promote and ("quest:" .. qid) or ("qgrp:" .. t.group)
             if title == nil then
               local qd = d.QuestData
               title = Try(C_QuestLog.GetTitleForQuestID, qid) or (type(qd) == "table" and type(qd.name) == "string" and qd.name) or false
@@ -315,7 +317,15 @@ local function AddQuestie(chain, focus)
   end
 end
 
--- Adds rare and treasure markers from the game's vignettes on this map.
+-- Whether an object or vignette name is a chest (chest, lockbox, footlocker or strongbox). Hay bales, dirt piles, clams and the like are not.
+local function IsChest(name)
+  if type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return false end
+  local n = name:lower()
+  return n:find("chest", 1, true) ~= nil or n:find("lockbox", 1, true) ~= nil or n:find("footlocker", 1, true) ~= nil or n:find("strongbox", 1, true) ~= nil
+end
+ns.IsChestName = IsChest
+
+-- Adds rare and treasure markers from the game's vignettes on this map. Treasures are only chests.
 local function AddVignettes(pm)
   local V = C_VignetteInfo
   if not V then return end
@@ -328,6 +338,7 @@ local function AddVignettes(pm)
       local kind
       if a:find("kill") or a:find("elite") or a:find("rare") then kind = "rare"
       elseif a:find("loot") or a:find("chest") or a:find("treasure") then kind = "treasure" end
+      if kind == "treasure" and not IsChest(info.name) then kind = nil end
       if kind and On(kind) then
         local x, y = XY(Try(V.GetVignettePosition, guid, pm))
         if x then
@@ -432,8 +443,11 @@ local function GatherList(pm)
         local z = On(kind) and set.kinds[kind] and set.kinds[kind][pm]
         if z then
           for i = 1, #z.c do
-            local x, y = Decode(z.c[i])
-            add(kind, z.c[i], x, y, set.names[z.n[i]], "Grand Compass HUD data")
+            local nm = set.names[z.n[i]]
+            if kind ~= "box" or IsChest(nm) then   -- chests only, also in data saved before that rule
+              local x, y = Decode(z.c[i])
+              add(kind, z.c[i], x, y, nm, L["Grand Compass HUD data"])
+            end
           end
         end
       end
@@ -449,7 +463,7 @@ end
 -- GatherMate2, then GatherLite). Returns a one-line summary per source.
 function ns.ImportGatherData()
   local db = ns.db
-  if not db then return { "Grand Compass HUD is not ready." } end
+  if not db then return { L["Grand Compass HUD is not ready."] } end
   local data = { v = 1, at = date("%Y-%m-%d %H:%M"), names = {}, kinds = { herb = {}, ore = {}, box = {} }, counts = { herb = 0, ore = 0, box = 0 }, src = {} }
   local nameIdx, grid = {}, {}
   local CELL = 0.003
@@ -475,6 +489,7 @@ function ns.ImportGatherData()
   local function add(kind, pm, x, y, name, seed)
     if not (Num(pm) and Num(x) and Num(y)) or x <= 0 or y <= 0 or x >= 1 or y >= 1 then return false end
     if kind ~= "box" and IsCity(pm) then skippedCity = skippedCity + 1; return false end
+    if kind == "box" and name and not IsChest(name) then return false end   -- chests only: no clams, dirt piles or the like
     local gk = kind .. pm
     local g = grid[gk]; if not g then g = {}; grid[gk] = g end
     local cx, cy = floor(x / CELL), floor(y / CELL)
@@ -525,7 +540,7 @@ function ns.ImportGatherData()
         end
       end
     end
-    if kept > 0 then report[#report + 1] = format("Kept the %d extra nodes an earlier refresh added.", kept) end
+    if kept > 0 then report[#report + 1] = format(L["Kept the %d extra nodes an earlier refresh added."], kept) end
   end
   local gm = GM2()
   if gm then
@@ -555,11 +570,11 @@ function ns.ImportGatherData()
         end
       end
     end
-    report[#report + 1] = format("GatherMate2: %d nodes from GatherMate2_Data%s, %d from your own GatherMate2 database", fromData,
-      (fromData == 0 and not DataAddonUsable()) and " (addon not found)" or "", fromLive)
+    report[#report + 1] = format(L["GatherMate2: %d nodes from GatherMate2_Data%s, %d from your own GatherMate2 database"], fromData,
+      (fromData == 0 and not DataAddonUsable()) and (" " .. L["(addon not found)"]) or "", fromLive)
     data.src[#data.src + 1] = "GatherMate2"
   else
-    report[#report + 1] = "GatherMate2: not detected (folder name GatherMate2)"
+    report[#report + 1] = L["GatherMate2: not detected (folder name GatherMate2)"]
   end
   local gl = GL()
   if gl then
@@ -600,28 +615,28 @@ function ns.ImportGatherData()
       end
     end
     local usePre = gl.db and gl.db.global and gl.db.global.usePredefined
-    report[#report + 1] = "GatherLite holds: " .. table.concat(raw, ", ") .. " (built-in node data " .. (usePre == false and "OFF" or "on") .. ")"
+    report[#report + 1] = format(L["GatherLite holds: %s (built-in node data %s)"], table.concat(raw, ", "), usePre == false and L["OFF"] or L["on"])
     for _, t in ipairs(flipped) do Try(gl.SetNodeTracking, gl, "worldmap", t, false) end
     if char then char.professionTrackingManual = manualBefore end
     if #flipped > 0 then
-      report[#report + 1] = "GatherLite had " .. table.concat(flipped, ", ") .. " tracking off for this character. Grand Compass HUD switched it on only long enough to read the nodes, then put it back."
+      report[#report + 1] = format(L["GatherLite had %s tracking off for this character. Grand Compass HUD switched it on only long enough to read the nodes, then put it back."], table.concat(flipped, ", "))
     end
-    report[#report + 1] = format("GatherLite: %d new herbs, %d new ore, %d new chests", counts.herb, counts.ore, counts.box)
-    if counts.herb == 0 and counts.ore == 0 then report[#report + 1] = "GatherLite gave no new herbs or ore. Your existing nodes were kept." end
+    report[#report + 1] = format(L["GatherLite: %d new herbs, %d new ore, %d new chests"], counts.herb, counts.ore, counts.box)
+    if counts.herb == 0 and counts.ore == 0 then report[#report + 1] = L["GatherLite gave no new herbs or ore. Your existing nodes were kept."] end
     data.src[#data.src + 1] = "GatherLite"
   else
-    report[#report + 1] = "GatherLite: not detected (folder name GatherLite)"
+    report[#report + 1] = L["GatherLite: not detected (folder name GatherLite)"]
   end
-  if skippedCity > 0 then report[#report + 1] = format("Skipped %d herb and ore points that were placed inside cities.", skippedCity) end
+  if skippedCity > 0 then report[#report + 1] = format(L["Skipped %d herb and ore points that were placed inside cities."], skippedCity) end
   local total = data.counts.herb + data.counts.ore + data.counts.box
   if total == 0 then
-    report[#report + 1] = "Nothing new: the installed addons hold no nodes beyond the data that ships with Grand Compass HUD."
+    report[#report + 1] = L["Nothing new: the installed addons hold no nodes beyond the data that ships with Grand Compass HUD."]
     return report
   end
   db.gdata = data
   gmCache.sig = nil
   needRebuild, forceRebuild = true, true
-  report[#report + 1] = format("Added %d herbs, %d ore and %d chests beyond the data that ships with Grand Compass HUD.", data.counts.herb, data.counts.ore, data.counts.box)
+  report[#report + 1] = format(L["Added %d herbs, %d ore and %d chests beyond the data that ships with Grand Compass HUD."], data.counts.herb, data.counts.ore, data.counts.box)
   data.report = table.concat(report, "\n")
   return report
 end
@@ -629,7 +644,7 @@ end
 function ns.ImportGatherDataSafe()
   local ok, res = pcall(ns.ImportGatherData)
   if ok and type(res) == "table" then return res end
-  return { "Import failed: " .. tostring(res) }
+  return { format(L["Import failed: %s"], tostring(res)) }
 end
 -- Deletes the extra nodes a refresh added (the data that ships with Grand Compass HUD and the other addons' own data are never touched).
 -- Nothing imports by itself: the setup tour (/gcompass install) and the Refresh Gathering Data button are the only ways in.
@@ -724,18 +739,18 @@ local function NextNode(pm, list, prev)
   -- Moving off a node that was still wanted because a nearer one turned up: say so, at most every 3 seconds.
   if cur and best ~= cur and ns.NodeReached and db.mk_switchToast ~= false and GetTime() - lastSwitchToast > 3 then
     lastSwitchToast = GetTime()
-    ns.NodeReached("Switching to nearer node", { 0.5, 0.8, 1 })
+    ns.NodeReached(L["Switching to nearer node"], { 0.5, 0.8, 1 })
   end
-  gnextT = prev or { kind = "gnext", primary = true, label = "Next Node" }
+  gnextT = prev or { kind = "gnext", primary = true, label = L["Next Node"] }
   gnextT.mapID, gnextT.x, gnextT.y, gnextT.key = pm, best.x, best.y, best.key
-  gnextT.nodeName = best.label or "Node"
+  gnextT.nodeName = best.label or L["Node"]
   gnextT.nodeKind = best.kind
-  gnextT.sub = (best.label or "Node") .. (best.sub and (" - " .. best.sub) or "")
+  gnextT.sub = (best.label or L["Node"]) .. (best.sub and (" - " .. best.sub) or "")
   targets[#targets + 1] = gnextT
 end
 
 -- Rare NPCs ------------------------------------------------------------------------------------
--- Spawn points and patrol paths come from Grand Compass HUD's own RareData.lua (merged from RareScanner and Questie data, with permission;
+-- Spawn points and patrol paths come from Grand Compass HUD's own RareData.lua (merged from RareScanner and Questie data;
 -- see the credits in README.md). Nothing is read from another addon's files. When RareScanner is enabled, rares it has recorded
 -- as killed are hidden until their respawn time. Grand Compass HUD also records kills itself (your target dying, loot windows and kill XP messages).
 local function RSInstalled()
@@ -808,7 +823,7 @@ local function RSList(pm)
     local pts = n[3]
     if #pts >= 2 then
       list[#list + 1] = { kind = "rare", mapID = pm, x = pts[1] / 10000, y = pts[2] / 10000, key = "rs:" .. id, group = "rs:" .. id,
-        npcID = id, level = n[1] > 0 and n[1] or nil, label = n[2] ~= "" and n[2] or "Rare NPC", pts = pts }
+        npcID = id, level = n[1] > 0 and n[1] or nil, label = n[2] ~= "" and n[2] or L["Rare NPC"], pts = pts }
     end
   end
   rsIndex[pm] = list
@@ -834,7 +849,7 @@ local function AddRares(pm)
         end
         t.x, t.y = pts[bi] / 10000, pts[bi + 1] / 10000
       end
-      t.sub = t.level and ("Level " .. t.level .. " rare") or "Rare"
+      t.sub = t.level and format(L["Level %d rare"], t.level) or L["Rare"]
       targets[#targets + 1] = t
     end
   end
@@ -842,7 +857,7 @@ end
 
 -- Adds herb, ore and chest nodes (imported data plus your recorded spots) and picks the Next Node pointer from them.
 local function AddNodes(pm)
-  -- Spots you recorded yourself (herb, ore and Opening casts) behave like imported nodes: grouped, skippable, and part of the pointer.
+  -- Spots you recorded yourself (herb, ore and chest Opening casts) behave like imported nodes: grouped, skippable, and part of the pointer.
   local rec = {}
   local nodes = ns.db and ns.db.nodes
   if nodes then
@@ -851,8 +866,10 @@ local function AddNodes(pm)
       if perMap and On(kind) then
         for i = 1, #perMap do
           local n = perMap[i]
-          rec[#rec + 1] = { kind = kind, mapID = pm, x = n.x, y = n.y, label = n.name or (kind == "box" and "Chest" or kind == "herb" and "Herb" or "Ore"), sub = "Your spot", group = "gm:" .. kind,
-            gather = true, key = format("%s:%d:r%d_%d", kind, pm, floor(n.x * 10000), floor(n.y * 10000)) }
+          if kind ~= "box" or IsChest(n.name) then   -- spots saved from other Opening casts (apples, hay bales) stay hidden
+            rec[#rec + 1] = { kind = kind, mapID = pm, x = n.x, y = n.y, label = n.name or (kind == "box" and L["Chest"] or kind == "herb" and L["Herb"] or L["Ore"]), sub = L["Your spot"], group = "gm:" .. kind,
+              gather = true, key = format("%s:%d:r%d_%d", kind, pm, floor(n.x * 10000), floor(n.y * 10000)) }
+          end
         end
       end
     end
@@ -883,7 +900,7 @@ local function AddCorpse(pm)
   for _, m in ipairs(list) do
     local x, y = XY(Try(C_DeathInfo.GetCorpseMapPosition, m))
     if x and (x ~= 0 or y ~= 0) then
-      targets[#targets + 1] = { kind = "corpse", mapID = m, x = x, y = y, label = "Your Corpse", primary = true }
+      targets[#targets + 1] = { kind = "corpse", mapID = m, x = x, y = y, label = L["Your Corpse"], primary = true }
       return
     end
   end
@@ -891,6 +908,7 @@ end
 
 -- Party: one icon per member, chosen by role (tank / healer / damage) when the game reports roles, otherwise by class.
 local ROLE_ATLAS = { TANK = "roleicon-tiny-tank", HEALER = "roleicon-tiny-healer", DAMAGER = "roleicon-tiny-dps" }
+-- Role names as localization keys, translated where they are used so they follow a language change.
 local ROLE_NAME = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 local CLASS_FILE = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
 -- Party members' positions arrive in jumps (the game refreshes them only now and then). Each member keeps the position that
@@ -916,7 +934,7 @@ local function AddParty(pm)
       local t = { kind = "party", mapID = pm, x = x, y = y, rx = x, ry = y, label = name, unit = unit, always = not (ns.db and ns.db.mk_partyLimit) }
       local d = partyDrawn[unit]
       if d and d.map == pm and ns.db and ns.db.mk_partySmooth ~= false then t.x, t.y = d.x, d.y end
-      local roleName = role and ROLE_NAME[role]
+      local roleName = role and ROLE_NAME[role] and L[ROLE_NAME[role]]
       t.role, t.classFile = roleName and role or nil, classFile
       if roleName then t.atlas = ROLE_ATLAS[role]
       elseif classFile then t.atlas = "classicon-" .. classFile:lower() end
@@ -991,7 +1009,9 @@ function Rebuild()
   local keep = {}
   for i = 1, #targets do
     local t = targets[i]
-    if t.primary or t.focus or t.kind == "gnext" then keep[Path.Key(t)] = true end
+    if t.primary or t.focus or t.kind == "gnext" or t.kind == "objective" or t.kind == "turnin" or t.kind == "giver" then
+      keep[Path.Key(t)] = true
+    end
   end
   Path.Prune(keep)
 end
@@ -1098,6 +1118,9 @@ function ns.CheckPointerReach() if gnextT then CheckReach(gnextT) end end   -- c
 -- (lastPm, lastW, lastH are declared above AddParty)   -- the player's map and its size in yards, as of the last full Tick (FastTick reuses them)
 local lastPX, lastPY   -- the player's map position at the last full Tick or FastTick (FastTick skips when it is unchanged)
 local best = {}   -- nearest candidate per group, rebuilt every tick
+local prevGroup = {}   -- group -> previously chosen spawn (for hysteresis so equidistant spawns do not flip back and forth)
+local prevFocus = nil  -- previously chosen focused-quest spawn (for hysteresis)
+local SPAWN_HYST_PCT, SPAWN_HYST_YD = 0.85, 12   -- a competing spawn must be at least 15% + 12 yd closer to steal focus
 -- Herb, ore and chest nodes are not reduced to one per kind: the nearest few of each kind all show (nearer ones larger).
 local GATHER_N = 8
 local gl = { herb = {}, ore = {}, box = {} }
@@ -1157,7 +1180,8 @@ local function Tick()
         local onlyK = db.mk_gnextKind
         if onlyK ~= "herb" and onlyK ~= "ore" and onlyK ~= "box" then onlyK = nil end
         local nearG, ptrD   -- distance to the nearest eligible gathering node, and to the pointer's node
-        local fNear   -- nearest icon of the focused quest (when Questie supplies its primary marker)
+        local fNear, fPrev   -- nearest icon of the focused quest, and previously held spawn (hysteresis)
+        local gPrev = {}     -- group -> previously held spawn if still valid & in range this tick
         for i = 1, #targets do
           local t = targets[i]
           local tx, ty
@@ -1179,11 +1203,13 @@ local function Tick()
             local limit = (t.src == "questie") and qRange or range
             if t.focus then
               -- An icon of the focused quest: it shows like any other (nearest per type, within range), and the
-              -- nearest one overall, however far, becomes the primary marker below.
+              -- nearest one overall, however far, becomes the primary marker below (with spawn-switch hysteresis).
               t.dist, t.limit, t.east, t.north = dist, limit, east, north
               t.primary, t.kind = nil, t.baseKind
+              if t == prevFocus then fPrev = t end
               if not fNear or dist < fNear.dist then fNear = t end
               if t.shows and dist <= limit then
+                if t == prevGroup[t.group] then gPrev[t.group] = t end
                 local cur = best[t.group]
                 if not cur or dist < cur.dist then best[t.group] = t end
               end
@@ -1202,6 +1228,10 @@ local function Tick()
                 end
               -- Only a target that is kept needs its fields written; most Questie icons lose to a nearer one of their group.
               elseif g then
+                if t == prevGroup[g] then
+                  t.dist, t.limit, t.east, t.north = dist, limit, east, north
+                  gPrev[g] = t
+                end
                 local cur = best[g]
                 if not cur or dist < cur.dist then
                   t.dist, t.limit, t.east, t.north = dist, limit, east, north
@@ -1214,14 +1244,29 @@ local function Tick()
             end
           end
         end
-        -- The pointer is clearly farther than the nearest node (a node it skipped past, or one that just came into range): re-pick now
-        -- instead of at the next scheduled rebuild.
-        if ptrD and nearG and nearG * KEEP_PCT + KEEP_YD < ptrD and GetTime() - lastRepick > 1 then
+        -- Apply spawn-switch hysteresis to grouped objectives so equidistant spawns do not flicker back and forth.
+        for g, prev in pairs(gPrev) do
+          local cur = best[g]
+          if cur and cur ~= prev and cur.dist >= prev.dist * SPAWN_HYST_PCT - SPAWN_HYST_YD then
+            best[g] = prev
+          end
+        end
+        wipe(prevGroup)
+        for g, t in pairs(best) do prevGroup[g] = t end
+        -- When a walking-route provider is active and has already priced gnextT, do not let a straight-line check override
+        -- a walk-optimal node (e.g. a closer-as-the-crow-flies node behind a cliff).
+        local hasWalkPrice = Path.On() and gnextT and gnextT.key and Path.Cost(gnextT.key) ~= nil
+        if not hasWalkPrice and ptrD and nearG and nearG * KEEP_PCT + KEEP_YD < ptrD and GetTime() - lastRepick > 1 then
           lastRepick = GetTime(); forceRebuild = true
         end
+        if fPrev and fNear and fNear ~= fPrev and fNear.dist >= fPrev.dist * SPAWN_HYST_PCT - SPAWN_HYST_YD then
+          fNear = fPrev
+        end
+        prevFocus = fNear
         if fNear then
           fNear.primary, fNear.kind = true, "tracked"
           best[fNear.group] = fNear
+          prevGroup[fNear.group] = fNear
         end
         for _, t in pairs(best) do active[#active + 1] = t end
         for _, arr in pairs(gl) do for i = 1, #arr do active[#active + 1] = arr[i] end end
@@ -1232,11 +1277,17 @@ local function Tick()
   end
   for i = 1, #active do
     local t = active[i]
-    if t.kind == "gnext" or t.primary then Path.AimTarget(t, pm, px, py) end
-    t.bearing = Bearing(t.east, t.north)
-    -- Only worth a redraw if the icon is new to the bar, moved at least 0.15 degrees, or its 5-yard distance label changed.
+    if t.kind == "gnext" or t.primary then
+      Path.AimTarget(t, pm, px, py)
+      t.bearing = Bearing(t.east, t.north)
+    elseif t.kind == "objective" or t.kind == "turnin" or t.kind == "giver" then
+      t.bearing = Path.SmoothBearing(Path.Key(t), Bearing(t.east, t.north), 0.14)
+    else
+      t.bearing = Bearing(t.east, t.north)
+    end
+    -- Only worth a redraw if the icon is new to the bar, moved at least 0.08 degrees, or its distance label changed.
     local d5 = DistStep(t, t.pdist or t.dist)
-    if (not light and t.seen ~= tickNo - 1) or not t.drawn or abs(t.bearing - t.drawn) > 0.15 or d5 ~= t.drawnD then
+    if (not light and t.seen ~= tickNo - 1) or not t.drawn or abs(t.bearing - t.drawn) > 0.08 or d5 ~= t.drawnD then
       t.drawn, t.drawnD, changed = t.bearing, d5, true
     end
     t.seen = tickNo
@@ -1261,11 +1312,18 @@ Tick = ns.Perf("Tick", Tick)
 
 -- Drawing (called from the compass layout, only when the compass redraws) --------------------
 
+-- What each marker kind is called in its tooltip. The values are localization keys, translated by
+-- KindLabel where they are used, so they follow a language change.
 local KIND_LABEL = {
   tracked = "Tracked Quest", objective = "Quest Objective", turnin = "Quest Turn-In", giver = "Quest Giver",
   rare = "Rare Elite", treasure = "Treasure", herb = "Herb", ore = "Ore", gnext = "Next Node",
   box = "Chest / Container", corpse = "Corpse", party = "Party Member",
 }
+-- The translated name of a marker kind, or nil when the kind has no name of its own.
+local function KindLabel(kind)
+  local key = KIND_LABEL[kind]
+  return key and L[key] or nil
+end
 
 -- Clicking a quest icon focuses that quest by setting the game's super-tracked quest. Questie follows that
 -- on its own (when its "follow super tracking" option is on); Grand Compass HUD never writes to Questie.
@@ -1284,14 +1342,14 @@ local function ShowTip(ic)
   local t = ic.t
   if not t then return end
   GameTooltip:SetOwner(ic, "ANCHOR_BOTTOM")
-  GameTooltip:AddLine(t.label or KIND_LABEL[t.kind] or "Marker", 1, 0.82, 0)
-  local kind = KIND_LABEL[t.kind] or ""
-  if t.kind == "tracked" and not t.questID then kind = "Waypoint" end
+  GameTooltip:AddLine(t.label or KindLabel(t.kind) or L["Marker"], 1, 0.82, 0)
+  local kind = KindLabel(t.kind) or ""
+  if t.kind == "tracked" and not t.questID then kind = L["Waypoint"] end
   GameTooltip:AddLine(kind, 0.7, 0.7, 0.7)
   if t.sub then GameTooltip:AddLine(t.sub, 0.7, 0.7, 0.7) end
   if t.questID then
     if t.kind == "turnin" or Try(C_QuestLog.IsComplete, t.questID) then
-      GameTooltip:AddLine("Ready to turn in", 0.3, 1, 0.3)
+      GameTooltip:AddLine(L["Ready to turn in"], 0.3, 1, 0.3)
     end
     local objs = Try(C_QuestLog.GetQuestObjectives, t.questID)
     if type(objs) == "table" then
@@ -1304,10 +1362,10 @@ local function ShowTip(ic)
       end
     end
   end
-  if t.pdist then GameTooltip:AddLine(format("%d yd away by path (%d in a straight line)", t.pdist, t.dist), 0.7, 0.7, 0.7)
-  elseif t.dist then GameTooltip:AddLine(format("%d yd away", t.dist), 0.7, 0.7, 0.7) end
-  if Focusable(t) then GameTooltip:AddLine("Click to focus this quest", 0.5, 0.8, 1) end
-  if t.kind == "gnext" or t.gather then GameTooltip:AddLine("Right-click to skip this node (back in " .. ((t.nodeKind or t.kind) == "box" and 20 or 10) .. " min)", 1, 0.7, 0.3) end
+  if t.pdist then GameTooltip:AddLine(format(L["%d yd away by path (%d in a straight line)"], t.pdist, t.dist), 0.7, 0.7, 0.7)
+  elseif t.dist then GameTooltip:AddLine(format(L["%d yd away"], t.dist), 0.7, 0.7, 0.7) end
+  if Focusable(t) then GameTooltip:AddLine(L["Click to focus this quest"], 0.5, 0.8, 1) end
+  if t.kind == "gnext" or t.gather then GameTooltip:AddLine(format(L["Right-click to skip this node (back in %d min)"], (t.nodeKind or t.kind) == "box" and 20 or 10), 1, 0.7, 0.3) end
   GameTooltip:Show()
 end
 
@@ -1485,7 +1543,7 @@ function ns.UpdateNodeHint()
   HintStyle()
   HintPlace(h.side or "R")
   local tc = h.toastColor or { 0.4, 1, 0.4 }
-  h.fs:SetText(h.toastText or "Node Reached"); h.fs:SetTextColor(tc[1], tc[2], tc[3], 1)
+  h.fs:SetText(h.toastText or L["Node Reached"]); h.fs:SetTextColor(tc[1], tc[2], tc[3], 1)
   h:SetAlpha(min(1, (h.toastUntil - GetTime()) / 0.5))   -- keep the fade the OnUpdate is running; forcing 1 here made it flicker
   h:Show()
 end
@@ -1522,7 +1580,7 @@ function ns.SkipNode(t, text, color)
   if text == false then
     if ns.Redraw then ns.Redraw() end
   else
-    NodeReached(text or "Node Skipped", color or { 1, 0.7, 0.3 })
+    NodeReached(text or L["Node Skipped"], color or { 1, 0.7, 0.3 })
   end
 end
 
@@ -1627,7 +1685,7 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
         if ic.dt ~= t or ic.d5 ~= -1 then ic.dt = t; ic.d5 = -1; ic.dist:SetText(t.label) end
       else
         local d5 = floor((t.pdist or t.dist) + 0.5)
-        if ic.dt ~= t or ic.d5 ~= d5 then ic.dt = t; ic.d5 = d5; ic.dist:SetText(d5 .. " yd") end
+        if ic.dt ~= t or ic.d5 ~= d5 then ic.dt = t; ic.d5 = d5; ic.dist:SetText(d5 .. " " .. L["yd"]) end
       end
       reach = max(size, ic.dist:GetStringWidth())
     end
@@ -1696,10 +1754,12 @@ local function FastTick(gliding)
   if not lastB or #active == 0 or not lastPm then return end
   -- The pointer and the primary marker follow a walking route at any distance: their bearing is smoothed per update, so
   -- it has to be updated at the fast rate too, or it steps four times a second beyond NEAR yards.
-  local near = false
-  for i = 1, #active do
-    local t = active[i]
-    if t.dist < NEAR or t.kind == "gnext" or t.primary then near = true; break end
+  local near = Path.Settling()
+  if not near then
+    for i = 1, #active do
+      local t = active[i]
+      if t.dist < NEAR or t.kind == "gnext" or t.primary then near = true; break end
+    end
   end
   if not near then return end
   local px, py = XY(Try(C_Map.GetPlayerMapPosition, lastPm, "player"))
@@ -1711,8 +1771,14 @@ local function FastTick(gliding)
     if tx then
       local dist, east, north = Dist(tx, ty, px, py, lastW, lastH)
       t.dist, t.east, t.north = dist, east, north
-      if t.kind == "gnext" or t.primary then Path.AimTarget(t, lastPm, px, py) end   -- keep following the walking route
-      t.bearing = Bearing(t.east, t.north)
+      if t.kind == "gnext" or t.primary then
+        Path.AimTarget(t, lastPm, px, py)   -- keep following the walking route
+        t.bearing = Bearing(t.east, t.north)
+      elseif t.kind == "objective" or t.kind == "turnin" or t.kind == "giver" then
+        t.bearing = Path.SmoothBearing(Path.Key(t), Bearing(t.east, t.north), 0.14)
+      else
+        t.bearing = Bearing(t.east, t.north)
+      end
       t.drawn, t.drawnD = t.bearing, DistStep(t, t.pdist or dist)   -- keep Tick's change detection in step
     end
   end
@@ -1744,10 +1810,11 @@ local function BuildGatherNames()
 end
 
 local pending
--- Saves your position as a node of the right kind after a successful gathering cast.
+-- Saves your position as a node of the right kind after a successful gathering cast (an Opening cast only when the object is a chest).
 local function Record(p)
   local db = ns.db
   if not db then return end
+  if p.kind == "box" and not IsChest(p.name) then return end   -- the Opening cast also picks apples, hay bales and quest objects: only chests are saved
   local pm = Try(C_Map.GetBestMapForUnit, "player")
   local x, y = XY(pm and Try(C_Map.GetPlayerMapPosition, pm, "player"))
   local w, h = Try(C_Map.GetMapWorldSize, pm)
@@ -1858,6 +1925,10 @@ function ns.MarkersChanged()
   forceRebuild = true
   acc = TICK   -- run at the next frame
 end
+
+-- A language change rebuilds the markers, so the names a target carries with it (Waypoint, Next
+-- Node, Your Corpse and the rest) are in the new language at the next tick.
+ns.OnLocaleChange(ns.MarkersChanged)
 
 function ns.MarkerDebug()
   local db = ns.db

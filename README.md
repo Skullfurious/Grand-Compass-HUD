@@ -1,52 +1,83 @@
 # Grand Compass HUD
 
-A compass bar for World of Warcraft Forever. It shows N/E/S/W letters, ticks and degrees across the top of the screen,
-with themes, an XP fill built into the bar, fading hairline edges, and optional quest, rare, treasure and gathering markers.
+**A sleek, themeable compass bar with an integrated XP fill and quest, rare, party, and gathering markers for World of Warcraft Forever (`1.60.1 / 1.60.2`, Interface `16001`).**
 
-## Install
+Grand Compass HUD places a clean rotating compass across the top of your screen—complete with cardinal directions, degree ticks, fading hairline borders, customizable themes, and distance-scaled world markers.
 
-Download the Grand Compass HUD zip.
+---
 
-* Extract it into World of Warcraft\_forever_\Interface\AddOns\. The path should end in AddOns\GrandCompassHUD\GrandCompassHUD.toc. Windows’ “Extract All” often creates an extra nested folder, which breaks the addon, so check that GrandCompassHUD.toc sits directly inside the GrandCompassHUD folder.
-* Fully restart the game. The new addon probably doesn’t appear with /reload.
-* On the character select screen, open AddOns and confirm Grand Compass HUD is enabled.
-* In game, type /gcompass for settings or right-click the bar for the quick menu.
+## Highlights
 
-## Use
+- **Rotating Compass & Built-In XP Bar** — Crisp `N / E / S / W` headings, tick marks, degrees, and an optional experience progress fill woven directly into the bar.
+- **Themes & First-Run Setup Tour** — Built-in color/font palettes, custom theme import/export codes, fading hairline rules, and a guided setup wizard (`/gcompass install`).
+- **Quest & Party Tracking** — Automatically integrates with **Questie** (scaling icons by distance, highlighting the focused quest, and letting you click a quest icon on the bar to focus it) or falls back cleanly to the client's native quest markers.
+- **Built-In Gathering & Rare Databases** — Ships ready to use with ~12,000 herbs, ~6,700 ore veins, ~2,600 chests, and ~420 rare NPCs (including spawn points and patrol paths), plus local 30-minute rare kill memory.
+- **Next Node & Highlight Node** — Guides you to the nearest unvisited gathering node and highlights the world object upon arrival (restoring game targeting CVars cleanly when disabled).
+- **Languages** — English and French (`frFR`), chosen in the settings or during setup; Automatic follows your game client.
+- **Walking-Route Awareness** — Pairs seamlessly with **Grand Navigator** (preferred), **PathLab**, or **Shortest Path Forever** to rank nodes by true walking distance and steer along real walkable paths instead of straight lines.
 
-- `/gcompass` opens settings. `/gcompass unlock`, `/gcompass lock`, `/gcompass center` and `/gcompass reset` do what they say.
-- `/gcompass install` asks first, then resets every setting and the gathering data you refreshed, and runs the setup tour as on a first install: themes, what to show, gathering and rare data (the optional refresh happens there, only when you press the button), and fading. It also opens by itself the first time.
-- Right-click the bar for the quick menu (markers, unlock, center). Data Sources at its bottom holds the walking route addon choice and Copy URL buttons for the recommended addons.
-- `/gcompass debug` collects diagnostic reports into one copyable window, useful when reporting a problem.
+---
 
-## Walking routes
+## Installation
 
-Grand Compass HUD plans no routes itself. With **Grand Navigator**, **Shortest Path Forever** or **PathLab** installed, the Next Node becomes the node with the shortest walk instead of the nearest in a straight line, and the Next Node and the tracked quest aim the bar along the route. Grand Navigator and PathLab also give the walking yards left. Grand Navigator is used first when several are on, and a line in chat at login says when more than one is switched on. Shortest Path Forever is used to rank nodes only. Pick one, or Off, under Data Sources in the marker menu. With none installed, everything points in a straight line. The setup tour shows which are found.
+1. Extract `GrandCompassHUD` into `World of Warcraft\_forever_\Interface\AddOns\` so that `GrandCompassHUD.toc` sits directly at:
+   `AddOns\GrandCompassHUD\GrandCompassHUD.toc`
+   *(Watch out for Windows "Extract All" creating an extra nested folder.)*
+2. Fully restart the game client and verify **Grand Compass HUD** is enabled on the character select screen.
+3. Open settings with `/gcompass` or right-click the compass bar for the Quick Menu.
 
-## Upgrading from CHUD
+### Upgrading from CHUD
 
-This addon was renamed from CHUD. Delete the old `CHUD` folder (two compass bars would draw otherwise). To keep your settings and saved themes, copy `WTF\Account\<your account>\SavedVariables\CHUD.lua` to `GrandCompassHUD.lua` in the same folder while the game is closed; the addon reads it on first load and leaves the original alone. Theme codes made before the rename still import. The command is now `/gcompass`.
+Grand Compass HUD was renamed from **CHUD**. Remove the old `CHUD` folder so two bars do not render. To carry over your settings and saved themes, close the game and copy:
+`WTF\Account\<YourAccount>\SavedVariables\CHUD.lua` -> `GrandCompassHUD.lua`
+Legacy theme codes still import cleanly, and the slash command is now `/gcompass`.
 
-## Questie
+---
 
-If Questie is installed, Grand Compass HUD uses its map icons for quest objectives, turn-ins and quest givers, and turns this on
-automatically. The focused quest gets the largest icon, other icons shrink with distance, and clicking a quest icon on the
-bar focuses that quest. Questie options are in the right-click menu. Without Questie, Grand Compass HUD uses the game's own quest markers.
+## Commands & Controls
 
-## Gathering and rare data
+| Action / Command | What It Does |
+|---|---|
+| `/gcompass` | Open the Grand Compass HUD settings panel |
+| **Right-click the bar** | Open the Quick Menu (markers, unlock, center, Data Sources) |
+| **Click a quest icon** | Focus that quest on the compass |
+| `/gcompass unlock` / `lock` | Move the compass freely or lock it in place |
+| `/gcompass center` | Re-center the compass horizontally |
+| `/gcompass reset` | Restore default position and settings |
+| `/gcompass install` | Re-run the first-time setup tour (after confirmation) |
+| `/gcompass debug` | Open a copyable diagnostics window for bug reports |
 
-Herb, ore and chest positions are built into Grand Compass HUD, current as of the release date (about 12,000 herbs, 6,700 ore and 2,600 chests), so nothing else is needed. The data comes from GatherLite and is credited below. The optional **Refresh Gathering Data** button saves any nodes that an installed **GatherLite** or **GatherMate2** (with GatherMate2_Data) holds beyond that, such as ones you found yourself, and never changes those addons. Each release ships a fresh copy of the data.
-- **Rare NPCs** are built into Grand Compass HUD (about 420 rares with spawn points and patrol paths), so nothing else is needed. Grand Compass HUD records your rare kills itself and hides those rares for 30 minutes. **RareScanner** is not needed; its kill records are honored too when it is installed.
-- The Next Node pointer leads you to the nearest unvisited node, and Highlight Node lights up the real object when you arrive. It adjusts a few game targeting settings and gives them back when switched off.
+---
 
-## Credits
+## Languages
 
-The herb, ore and chest data in `NodeData.lua` comes from GatherLite by Wuild (GPL-3.0-or-later). The rare NPC data in `RareData.lua` is merged from the RareScanner addon (spawn points and patrol paths) and the Questie database (names, levels and additional spawns). Thanks to their authors and contributors.
+Grand Compass HUD is written in English and ships with a French (`frFR`) translation.
 
-## Status
+The language is a setting, not a side effect of your client: pick it under **Size & Fade** in `/gcompass`, or on the first page of the setup tour. **Automatic** follows the language your game client runs in, which is what most players want; choose a language directly if your client is not in the language you read. The change takes effect at once, with no reload, and it is kept when you reset your settings.
 
-Beta. The marker features depend on map and quest APIs that have not been fully tested on Forever. I was able to get some things partially working but I need feedback going forward.
+Nothing in the game itself changes, and nothing you have saved changes. Theme names you typed stay exactly as you typed them, and theme codes can be shared between players running different languages.
+
+**Adding a language:** copy `Locales/frFR.lua` to `Locales/<locale>.lua`, change the code and name in the `ns.RegisterLocale` call at the foot of the file, translate the values and leave the keys alone, then add the file to `GrandCompassHUD.toc` beside the other locale files. The keys are the English text, so any string you do not translate is shown in English. The language lists pick the new language up on their own.
+
+---
+
+## Companion Addons & Data Sources
+
+- **Walking Routes:** With **Grand Navigator**, **PathLab**, or **Shortest Path Forever** installed, *Next Node* selects the shortest walk rather than straight-line distance, and tracked quests/nodes steer along the path (with walking yards remaining from Grand Navigator and PathLab). Choose your preferred source under **Data Sources** in the right-click menu.
+- **Gathering Refresh:** Built-in node data requires no other addon. Optionally click **Refresh Gathering Data** to merge personal discoveries from **GatherLite** or **GatherMate2** (`GatherMate2_Data`) without modifying those addons.
+- **RareScanner:** Not required; if installed, its rare kill records are honored automatically.
+
+---
+
+## Credits & Status
+
+- **Node data (`NodeData.lua`):** Derived from **GatherLite** by Wuild (`GPL-3.0-or-later`).
+- **Rare NPC data (`RareData.lua`):** Merged from **RareScanner** (spawns and patrol paths) and **Questie** (names, levels, and additional spawns).
+- **French translation (`Locales/frFR.lua`):** Contributed by **RomainDel**.
+- **Status:** Beta (`v1.0.6`) — marker APIs on Forever continue to evolve; please share `/gcompass debug` output with feedback.
+
+---
 
 ## License
 
-GPL-3.0-or-later, see `LICENSE`. Versions up to and including 1.0.1 were released under the MIT license and stay available under it. Third-party inputs and their terms are listed in `NOTICE.md`.
+GNU General Public License v3.0 or later. See `LICENSE` and `NOTICE.md`. Versions up to and including `1.0.1` were released under the MIT license and remain available under it.

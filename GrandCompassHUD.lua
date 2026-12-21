@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 -- Colors are {r, g, b, a}. Gradient mode draws two half-textures that blend from
 -- the center color (middle of the bar) out to the edge color (left and right ends).
@@ -78,6 +79,8 @@ ns.defaults = {
   rightClickMenu = true,   -- right-click the bar to open the marker/quick menu (it holds unlock, center and every marker option)
   glitchFx = true,     -- glitch/"broken HUD" effect in dungeons; off = plain fade
   optimize = true,     -- low-CPU rendering (skips redundant updates)
+  language = "auto",   -- "auto" follows the client's own language; otherwise a locale code such as "frFR" (Locales.lua).
+                       -- Not part of themes or any reset: a language is how the addon is read, not a look or a behavior.
 }
 
 -- Deep copy of a value (tables are copied recursively), so defaults are never shared with saved settings.
@@ -588,7 +591,7 @@ end)
 -- Runs a short fake XP gain to preview the XP bar effects.
 function ns.XPDemo()
   if not db then return end
-  if not db.xpBar then print("Grand Compass HUD: turn on the XP bar first (XP Bar + Hover Tooltip)."); return end
+  if not db.xpBar then print("Grand Compass HUD: " .. L["turn on the XP bar first (XP Bar + Hover Tooltip)."]); return end
   xpDemo = { t = 0, nextPulse = 0.1 }
   demoFrame:Show()
 end
@@ -674,6 +677,8 @@ end
 local function SetOutlineText(o, text) for i = 1, 8 do o[i]:SetText(text) end end
 degOut = MakeOutline(contentTop)
 
+-- The English letter for each compass heading. These are localization keys, translated when they are
+-- put on a label, so a language change can re-letter the bar without rebuilding it.
 local LETTERS = { [0] = "N", [45] = "NE", [90] = "E", [135] = "SE", [180] = "S", [225] = "SW", [270] = "W", [315] = "NW" }
 for d = 0, 345, 15 do
   local kind
@@ -687,11 +692,25 @@ for d = 0, 345, 15 do
     local fs = lf:CreateFontString(nil, "OVERLAY")
     fs:SetPoint("CENTER", lf, "CENTER", 0, 0)
     fs:SetFont(STANDARD_TEXT_FONT, 14, "")  -- a font must be set before SetText
-    local text = LETTERS[d] or tostring(d)
+    local text = LETTERS[d] and L[LETTERS[d]] or tostring(d)
     fs:SetText(text); SetOutlineText(o, text)
     labels[#labels + 1] = { fs = fs, f = lf, o = o, deg = d, kind = kind, shown = true }
   end
 end
+
+-- Puts the compass letters back in the current language. The degree numbers between them are
+-- numerals in every language and are left alone.
+local function ApplyCompassLetters()
+  for i = 1, #labels do
+    local l = labels[i]
+    local key = LETTERS[l.deg]
+    if key then
+      local text = L[key]
+      l.fs:SetText(text); SetOutlineText(l.o, text)
+    end
+  end
+end
+ns.OnLocaleChange(ApplyCompassLetters)
 
 -- Apply settings -------------------------------------------------------------
 -- Applies the chosen font; falls back to the game font if the file is missing/invalid.
@@ -879,8 +898,8 @@ end
 -- Works out whether the HUD must be disabled here (dungeons and raids).
 local function UpdateInstance()
   local inInstance, itype = IsInInstance()
-  if inInstance and (itype == "party" or itype == "scenario") then instMsg = "HUD Disabled In Dungeons"
-  elseif inInstance and itype == "raid" then instMsg = "HUD Disabled In Raids"
+  if inInstance and (itype == "party" or itype == "scenario") then instMsg = L["HUD Disabled In Dungeons"]
+  elseif inInstance and itype == "raid" then instMsg = L["HUD Disabled In Raids"]
   else instMsg = nil end
   -- instMsg only chooses the wording; OnUpdate disables the compass while facing is missing.
 end
@@ -1172,7 +1191,7 @@ root:SetScript("OnUpdate", ns.Perf("OnUpdate", function(_, elapsed)
   -- Disabled only while facing is actually unusable. Inside an instance the wait is short (the
   -- game withholds facing there); elsewhere one second avoids a flash during loading screens.
   local msg = nil
-  if not usable and badTime > (instMsg and 0.2 or 1) then msg = instMsg or "HUD Unavailable" end
+  if not usable and badTime > (instMsg and 0.2 or 1) then msg = instMsg or L["HUD Unavailable"] end
   if msg ~= disabledMsg then SetDisabled(msg) end
   if fx.mode then FXStep(elapsed) end
   if disabledMsg or not usable then return end
@@ -1224,21 +1243,21 @@ local function ShowTooltip()
   if db.xpBar then
     local level, cur, mx, isMax = XPInfo()
     if isMax then
-      GameTooltip:AddLine("Level " .. level .. " (Max Level)", 1, 0.82, 0)
+      GameTooltip:AddLine(format(L["Level %d (Max Level)"], level), 1, 0.82, 0)
     else
-      GameTooltip:AddLine("Level " .. level, 1, 0.82, 0)
-      GameTooltip:AddDoubleLine("XP", format("%s / %s (%.1f%%)", BreakUpLargeNumbers(cur), BreakUpLargeNumbers(mx), cur / mx * 100), 1, 1, 1, 1, 1, 1)
-      GameTooltip:AddDoubleLine("Remaining", BreakUpLargeNumbers(mx - cur), 1, 1, 1, 0.4, 1, 0.4)
+      GameTooltip:AddLine(format(L["Level %d"], level), 1, 0.82, 0)
+      GameTooltip:AddDoubleLine(L["XP"], format("%s / %s (%.1f%%)", BreakUpLargeNumbers(cur), BreakUpLargeNumbers(mx), cur / mx * 100), 1, 1, 1, 1, 1, 1)
+      GameTooltip:AddDoubleLine(L["Remaining"], BreakUpLargeNumbers(mx - cur), 1, 1, 1, 0.4, 1, 0.4)
       local rested = GetXPExhaustion and GetXPExhaustion()
       if rested and rested > 0 then
-        GameTooltip:AddDoubleLine("Rested", format("%s (%.1f%%)", BreakUpLargeNumbers(rested), rested / mx * 100), 1, 1, 1, 0.3, 0.6, 1)
+        GameTooltip:AddDoubleLine(L["Rested"], format("%s (%.1f%%)", BreakUpLargeNumbers(rested), rested / mx * 100), 1, 1, 1, 0.3, 0.6, 1)
       else
         local ph = ns.XPPerHour()
-        GameTooltip:AddDoubleLine("XP/h", ph and BreakUpLargeNumbers(floor(ph + 0.5)) or "--", 1, 1, 1, 0.3, 0.6, 1)
+        GameTooltip:AddDoubleLine(L["XP/h"], ph and BreakUpLargeNumbers(floor(ph + 0.5)) or "--", 1, 1, 1, 0.3, 0.6, 1)
       end
     end
   end
-  if not db.locked then GameTooltip:AddLine("Drag To Move", 0.6, 0.6, 0.6) end
+  if not db.locked then GameTooltip:AddLine(L["Drag To Move"], 0.6, 0.6, 0.6) end
   GameTooltip:Show()
 end
 xpHover:SetScript("OnEnter", function() hovered = true; ShowTooltip() end)
@@ -1250,7 +1269,7 @@ xpHover:SetScript("OnDragStop", function() root:GetScript("OnDragStop")(root) en
 -- Hovering the compass itself only shows a move hint, and only while unlocked.
 root:SetScript("OnEnter", function()
   if db and not db.locked then
-    GameTooltip:SetOwner(root, "ANCHOR_BOTTOM"); GameTooltip:AddLine("Drag To Move", 0.6, 0.6, 0.6); GameTooltip:Show()
+    GameTooltip:SetOwner(root, "ANCHOR_BOTTOM"); GameTooltip:AddLine(L["Drag To Move"], 0.6, 0.6, 0.6); GameTooltip:Show()
   end
 end)
 root:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1311,7 +1330,7 @@ ev:SetScript("OnEvent", function(_, event, name, ...)
   if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
     if name == "Grand Compass HUD" then
       local fn = ...
-      local text = "The game blocked Grand Compass HUD from calling " .. tostring(fn) .. " (" .. event .. "). " .. (debugstack and debugstack(3, 6, 0) or "")
+      local text = format(L["The game blocked Grand Compass HUD from calling %s (%s)."], tostring(fn), event) .. " " .. (debugstack and debugstack(3, 6, 0) or "")
       print("|cffd9bf4dGrand Compass HUD:|r |cffffb347" .. text .. "|r")
       if GrandCompassHUDDB then GrandCompassHUDDB.lastBlocked = { at = date and date("%Y-%m-%d %H:%M:%S") or "", text = text } end
     end
@@ -1343,35 +1362,42 @@ ev:SetScript("OnEvent", function(_, event, name, ...)
   -- Release 1.0 starts everyone from a fresh install: saved settings and imported data from any earlier version are cleared once
   -- and the setup tour runs. Saved themes, recorded gathering spots and the game settings Highlight Node must give back survive.
   if db.setupVersion ~= SETUP_VERSION then
-    local themes, nodes, hlSaved = db.themes, db.nodes, db.hlSaved
+    -- The chosen language survives too: a player who reads French should not be handed an English
+    -- addon by an update they did not ask for, and the setup tour that follows would be in the
+    -- wrong language to change it back.
+    local themes, nodes, hlSaved, language = db.themes, db.nodes, db.hlSaved, db.language
     for k in pairs(db) do db[k] = nil end
     for k, v in pairs(ns.defaults) do db[k] = Copy(v) end
     db.themes, db.nodes, db.hlSaved = themes or {}, nodes or {}, hlSaved
+    db.language = language or ns.defaults.language
     db.schema = SCHEMA
     db.setupVersion = SETUP_VERSION
   end
   ns.db = db
+  ns.ApplyLocale()   -- before anything is built, so every label starts in the chosen language
   if ns.BuildSettings then ns.BuildSettings() end
   ns.Apply()
   -- The old copy of this addon draws a second bar if it is still switched on.
   C_Timer.After(6, function()
     local ok, st = pcall(C_AddOns.GetAddOnEnableState, "CHUD", UnitName("player"))
     if ok and type(st) == "number" and st > 0 then
-      print("|cffd9bf4dGrand Compass HUD:|r the old CHUD addon is still switched on and draws a second bar. Switch it off or delete its folder.")
+      print("|cffd9bf4dGrand Compass HUD:|r " .. L["the old CHUD addon is still switched on and draws a second bar. Switch it off or delete its folder."])
     end
   end)
 end)
 
--- Resets every setting to its default. Saved themes and recorded gathering spots are kept.
+-- Resets every setting to its default. Saved themes, recorded gathering spots and the chosen language are kept.
 function ns.Reset()
-  -- saved themes, recorded gathering spots, the imported gathering data and the game settings Highlight.lua must give back
-  -- all survive a full reset
+  -- saved themes, recorded gathering spots, the imported gathering data, the chosen language and the game settings
+  -- Highlight.lua must give back all survive a full reset
   local themes, nodes, gdata, hlSaved, tourDone, setupVersion = db.themes, db.nodes, db.gdata, db.hlSaved, db.tourDone, db.setupVersion
+  local language = db.language   -- kept for the same reason as the themes: a reset should not change the language it is read in
   for k in pairs(db) do db[k] = nil end
   for k, v in pairs(ns.defaults) do db[k] = Copy(v) end
   db.themes = themes or {}
   db.nodes = nodes or {}
   db.gdata, db.hlSaved, db.tourDone, db.setupVersion = gdata, hlSaved, tourDone, setupVersion
+  db.language = language or ns.defaults.language
   db.schema = SCHEMA
   ns.Apply()
   if ns.RefreshSettings then ns.RefreshSettings() end
@@ -1515,7 +1541,7 @@ SlashCmdList.GCOMPASS = function(msg)
   elseif cmd == "xpwave" then
     db.xpWave = (db.xpWave == false)
     ns.UpdateXP()
-    print("Grand Compass HUD: XP edge wave " .. (db.xpWave ~= false and "on" or "off"))
+    print("Grand Compass HUD: " .. format(L["XP edge wave %s"], db.xpWave ~= false and L["on"] or L["off"]))
   elseif cmd == "menu" then if ns.ToggleMarkerMenu then ns.ToggleMarkerMenu() end
   elseif cmd == "debug" then RunDebug(rest)
   elseif ns.categoryID then Settings.OpenToCategory(ns.categoryID)

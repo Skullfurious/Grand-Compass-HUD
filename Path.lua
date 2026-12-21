@@ -1,8 +1,9 @@
 -- Walking routes come from another addon. This file asks whichever of Grand Navigator, Shortest Path Forever or PathLab is
 -- installed (Grand Navigator first) for two things: how far a node is to walk, so the Next Node can be the shortest walk, and
--- which way to head, so the pointer aims along the route. The addons are optional. Without one, everything points in a straight line.
+-- which way to head, so the pointer aims along the route (a point a little way ahead on the planned line). The addons are optional. Without one, everything points in a straight line.
 -- Nothing is planned here: no map data, no search, no route code.
 local _, ns = ...
+local L = ns.L
 
 local P = {}
 ns.Path = P
@@ -33,8 +34,28 @@ P.DETOUR = 1.3              -- a guess for a node with no price yet: straight ya
 local CANDIDATES = 4        -- the nearest few nodes by straight line are priced
 local PRICE_AGE = 8         -- seconds before a price is asked for again
 local ARRIVE = 6            -- yards: this close to the goal the straight line is the answer
-local SMOOTH = 0.25         -- seconds: time constant of the pointer's glide toward its aim
-local AHEAD = 14            -- yards ahead of you on a PathLab route that the pointer aims at
+local ARRIVE_BLEND = 20     -- yards: smoothly blend from routed aim to direct aim between ARRIVE_BLEND and ARRIVE
+local LOST_GRACE = 1.5      -- seconds: hold last smoothed bearing across transient route gaps before blending to straight-line
+local SMOOTH = 0.28         -- seconds: time constant of the pointer's glide toward its aim
+local MAX_PX = 220          -- pixels per second: the fastest a marker may slide along the bar while it glides (a small span makes a degree wider)
+local SNAP = 0.08           -- degrees: this close to its aim the pointer sits exactly on it
+local AHEAD = 14            -- yards ahead of you on a route that the pointer aims at outdoors
+local AHEAD_MAX = 42        -- yards: cap on continuous Pure-Pursuit lookahead when running parallel to a route
+local AHEAD_INDOOR = 4.5    -- yards: tight interior lookahead when IsIndoors() is true so guidance never cuts through walls
+local OWN_NEAR = 15         -- yards: Grand Navigator's own destination this close to a goal is the same spot
+local REPLAN_OFF = 20       -- yards off the planned line before it is planned again outdoors
+local REPLAN_OFF_INDOOR = 6 -- yards off the planned line before replanning indoors
+local REPLAN_WAIT = 1.2     -- seconds the player must stay off-line before requesting a fresh route from the provider
+local REPLAN_AGE = 20       -- seconds before a line is planned again while moving
+local REPLAN_MOVE = 15      -- yards the player must move before a time-based replan or price refresh runs
+local SWITCH_PCT = 0.08     -- a new route must save at least this fraction plus SWITCH_YD over the current line to replace it while on-line
+local SWITCH_YD = 8
+
+local function IsIndoorsSafe()
+  if type(_G.IsIndoors) ~= "function" then return false end
+  local ok, v = pcall(_G.IsIndoors)
+  return ok and v == true or false
+end
 
 -- Which addons are on ----------------------------------------------------------------------------------------------------
 
@@ -75,8 +96,8 @@ local function WarnMany()
   for _, p in ipairs(PROVIDERS) do if Enabled(p.addon) then on[#on + 1] = p.label end end
   if #on < 2 then return end
   local use = P.Active()
-  print(format("|cffffd100Grand Compass HUD:|r %s are all switched on. %sUsing %s for the compass. Each of them draws its own line and waypoint, so switch off the ones you do not need.",
-    table.concat(on, ", "), "", use and use.label or "none"))
+  print("|cffffd100Grand Compass HUD:|r " .. format(L["%s are all switched on. Using %s for the compass. Each of them draws its own line and waypoint, so switch off the ones you do not need."],
+    table.concat(on, ", "), use and use.label or L["none"]))
 end
 
 -- World positions -------------------------------------------------------------------------------------------------------------
@@ -174,8 +195,11 @@ function P.Costs(cont, goals, wx, wy, pm, px, py)
     local g = goals[i]
     local e = prices[g.key]
     if not e then e = {}; prices[g.key] = e end
-    if not e.pending and (not e.at or now - e.at > PRICE_AGE) then
+    local moved = not e.px or ((wx - e.px) * (wx - e.px) + (wy - e.py) * (wy - e.py) > REPLAN_MOVE * REPLAN_MOVE)
+    local stalePrice = not e.at or (moved and now - e.at > PRICE_AGE) or (now - e.at > PRICE_AGE * 4)
+    if not e.pending and stalePrice then
       e.pending = true
+      e.px, e.py = wx, wy
       local key = g.key
       if prov.id == "gn" then
         local ok = pcall(api.Route, { map = cont, x = wx, y = wy }, { map = cont, x = g.x, y = g.y }, { audit = false, log = false },
@@ -198,78 +222,181 @@ end
 -- Aiming ---------------------------------------------------------------------------------------------------------------------
 
 local shown = {}    -- key -> { b = shown bearing, t = last update, gap = degrees still to glide, lost = time the route went missing }
-local aimed = {}    -- key -> per-goal state: Grand Navigator's tracked id, or PathLab's planned line
+local gnDest, gnHooked   -- Grand Navigator's own destination { map, x, y, z, src }, kept up to date by its "destination" event
+local aimed = {}    -- key -> per-goal state: the planned line (st.pts), where it was planned, and the segment you are on
+local gnSeg = {}    -- key -> lightweight segment cursor when reading Grand Navigator's live route spine
 
 -- Forgets everything kept for goals that are no longer followed. `keep` is a set of keys.
 function P.Prune(keep)
-  for key in pairs(aimed) do
-    if not keep[key] then
-      local prov = P.Active()
-      if prov and prov.id == "gn" and aimed[key].tracked then pcall(prov.get().Untrack, "GCH:" .. key) end
-      aimed[key] = nil
-    end
-  end
+  for key in pairs(aimed) do if not keep[key] then aimed[key] = nil end end
   for key in pairs(shown) do if not keep[key] then shown[key] = nil end end
+  for key in pairs(gnSeg) do if not keep[key] then gnSeg[key] = nil end end
 end
 
--- Where PathLab's planned line says to head from (wx, wy): the point AHEAD yards on from the nearest part of the line, and the
--- yards left to the end. nil when the line has fewer than two points.
-local function LineAim(pts, wx, wy)
+-- Lightweight exponential bearing smoother for non-routed markers (objectives, turn-ins, givers) so spawn switches and
+-- close-range parallax glide smoothly across the compass bar instead of snapping.
+function P.SmoothBearing(key, want, tau)
+  if not (key and want) then return want end
+  local now = GetTime()
+  local st = shown[key]
+  if not st or now - st.t > 10 then
+    shown[key] = { b = want % 360, t = now, gap = 0 }
+    return want % 360
+  end
+  local dt = min(max(now - st.t, 0), 0.5)
+  local diff = (want - st.b + 540) % 360 - 180
+  local step = diff * (1 - exp(-dt / (tau or 0.14)))
+  local db = ns.db
+  if db and db.span and db.span > 0 and db.width and db.width > 0 then
+    local cap = MAX_PX / (db.width / db.span) * dt
+    step = step > cap and cap or (step < -cap and -cap or step)
+  end
+  local b = (st.b + step) % 360
+  if math.abs(diff - step) < SNAP then b = want % 360 end
+  st.b, st.t = b, now
+  st.gap = math.abs((want - b + 540) % 360 - 180)
+  return b
+end
+
+-- Where a planned line says to head from (wx, wy): continuous Pure-Pursuit lookahead along the line from the nearest point
+-- (grows smoothly with off-line distance outdoors; tightens to AHEAD_INDOOR and respects corners indoors), the yards left to
+-- the end, and how many yards you are off the line.
+-- `st.seg` remembers the segment you are on, so the search starts there. nil when the line has fewer than two points.
+local function LineAim(st, pts, wx, wy)
   local n = #pts
   if n < 2 then return nil end
-  local bi, bd = 1, math.huge
-  for i = 1, n do
-    local d = (pts[i].x - wx) ^ 2 + (pts[i].y - wy) ^ 2
-    if d < bd then bi, bd = i, d end
+  local bi, bu, bd = 1, 0, math.huge
+  for pass = 1, 2 do
+    local from = pass == 1 and max(1, (st.seg or 1) - 1) or 1
+    local to = pass == 1 and min(n - 1, from + 10) or n - 1
+    for i = from, to do
+      local ax, ay = pts[i].x, pts[i].y
+      local dx, dy = pts[i + 1].x - ax, pts[i + 1].y - ay
+      local l2 = dx * dx + dy * dy
+      local u = l2 > 0 and ((wx - ax) * dx + (wy - ay) * dy) / l2 or 0
+      u = u < 0 and 0 or (u > 1 and 1 or u)
+      local d = (ax + dx * u - wx) ^ 2 + (ay + dy * u - wy) ^ 2
+      if d < bd then bi, bu, bd = i, u, d end
+    end
+    if bd < 900 then break end   -- on the line: no need to search all of it
   end
-  local left, ax, ay = 0, pts[n].x, pts[n].y
-  local gone, found = 0, false
+  st.seg = bi
+  local off = sqrt(bd)
+  local px, py = pts[bi].x + (pts[bi + 1].x - pts[bi].x) * bu, pts[bi].y + (pts[bi + 1].y - pts[bi].y) * bu
+  local indoors = IsIndoorsSafe()
+  local need = indoors and AHEAD_INDOOR or min(AHEAD_MAX, AHEAD + 1.4 * max(0, off - 1))
+  local left, found = 0, false
+  local ax, ay = pts[n].x, pts[n].y
+  if indoors then
+    -- Indoors: never cut across a doorway/hallway corner closer than AHEAD_INDOOR.
+    local nx, ny = pts[bi + 1].x, pts[bi + 1].y
+    local nd = sqrt((nx - px) ^ 2 + (ny - py) ^ 2)
+    if nd <= AHEAD_INDOOR then
+      ax, ay, found = nx, ny, true
+    end
+  end
   for i = bi, n - 1 do
-    local seg = sqrt((pts[i + 1].x - pts[i].x) ^ 2 + (pts[i + 1].y - pts[i].y) ^ 2)
+    local ex, ey = pts[i + 1].x, pts[i + 1].y
+    local seg = sqrt((ex - px) ^ 2 + (ey - py) ^ 2)
     if not found then
-      gone = gone + seg
-      if sqrt((pts[i + 1].x - wx) ^ 2 + (pts[i + 1].y - wy) ^ 2) >= AHEAD then ax, ay, found = pts[i + 1].x, pts[i + 1].y, true end
+      if seg >= need and seg > 0 then
+        local f = need / seg
+        ax, ay, found = px + (ex - px) * f, py + (ey - py) * f, true
+      else
+        need = need - seg
+      end
     end
     left = left + seg
+    px, py = ex, ey
   end
-  return ax, ay, left + sqrt(bd)
+  return ax, ay, left + off, off
 end
 
--- Asks for an aim on this goal from the active provider: returns east, north (yards) and yards left, or nil.
+-- Grand Navigator's own destination, or nil. The event is hooked on first use and the current one is read once.
+local function GNDest(api)
+  if not gnHooked then
+    gnHooked = true
+    pcall(api.On, "destination", function(d) gnDest = d end)
+    local ok, cur = pcall(api.Current)
+    if ok and type(cur) == "table" then gnDest = cur.destination end
+  end
+  return gnDest
+end
+
+-- Asks for an aim on this goal from the active provider: returns east, north (yards) and yards left, or nil. Grand Navigator and
+-- PathLab both give the planned line; the aim is a point a little further along that line (see LineAim), which turns smoothly at
+-- corners where the line's next vertex would swing around. The line is planned again when you are off it or it is old. When Grand
+-- Navigator is already following a route to this same spot (its own arrow), its own aim is used so the two arrows agree.
 local function Follow(prov, key, t, cont, gx, gy, wx, wy, pm, px, py)
   local api = prov.get()
   local st = aimed[key]
   if not st or st.gx ~= gx or st.gy ~= gy or st.prov ~= prov.id then
-    if st and st.tracked and st.prov == "gn" then pcall(api.Untrack, "GCH:" .. key) end
     st = { gx = gx, gy = gy, prov = prov.id }
     aimed[key] = st
   end
   if prov.id == "gn" then
-    if not st.tracked then
-      local ok, r = pcall(api.Track, "GCH:" .. key, { map = cont, x = gx, y = gy }, {})
-      if not (ok and r) then return nil end
-      st.tracked = true
+    local d = GNDest(api)
+    if d and d.map == cont and (d.x - gx) ^ 2 + (d.y - gy) ^ 2 < OWN_NEAR * OWN_NEAR then
+      -- Prefer Grand Navigator's continuous route spine via LineAim (avoids raw next-vertex corner snaps from api.Aim()).
+      local okC, cur = pcall(api.Current)
+      local spine = okC and type(cur) == "table" and cur.map == cont and (cur.full or cur.points)
+      if type(spine) == "table" and #spine >= 2 then
+        local gst = gnSeg[key]
+        if not gst then gst = {}; gnSeg[key] = gst end
+        local ax, ay, left = LineAim(gst, spine, wx, wy)
+        if ax then
+          local e, n = EastNorth(cont, ax, ay, pm, px, py)
+          if e then return e, n, cur.left or left end
+        end
+      end
+      local ok, a = pcall(api.Aim)
+      if ok and type(a) == "table" and a.east and a.north then return a.east, a.north, a.left or a.dist end
     end
-    local ok, a = pcall(api.Aim, "GCH:" .. key)
-    if ok and type(a) == "table" and a.east and a.north then return a.east, a.north, a.left or a.dist end
-    return nil
-  elseif prov.id == "pathlab" then
-    local now = GetTime()
-    local far = st.pts and st.px and ((wx - st.px) ^ 2 + (wy - st.py) ^ 2) > 30 * 30
-    if not st.pending and (not st.pts or far or now - (st.at or 0) > 20) then
-      st.pending, st.px, st.py = true, wx, wy
-      local ok, started = pcall(api.FindWorldPath, cont, wx, wy, gx, gy, function(path)
-        st.pending, st.at = nil, GetTime()
-        st.pts = path and path.points or nil
-      end)
-      if not (ok and started ~= false) then st.pending = nil; st.at = now end
-    end
-    if not st.pts then return nil end
-    local ax, ay, left = LineAim(st.pts, wx, wy)
-    if not ax then return nil end
-    local e, n = EastNorth(cont, ax, ay, pm, px, py)
-    if e then return e, n, left end
   end
+  local now = GetTime()
+  local offLim = IsIndoorsSafe() and REPLAN_OFF_INDOOR or REPLAN_OFF
+  local curOff = st.off or 0
+  if st.pts and curOff > offLim then
+    st.offSince = st.offSince or now
+  else
+    st.offSince = nil
+  end
+  local moved = not st.px or ((wx - st.px) * (wx - st.px) + (wy - st.py) * (wy - st.py) > REPLAN_MOVE * REPLAN_MOVE)
+  local offPersisted = st.offSince and (now - st.offSince >= REPLAN_WAIT)
+  local needPlan = not st.pts or offPersisted or (moved and curOff > 8 and now - (st.at or 0) > REPLAN_AGE)
+  if not st.pending and needPlan then
+    st.pending = true
+    st.px, st.py = wx, wy
+    local function Planned(pts, newLen)
+      st.pending, st.at = nil, GetTime()
+      if not pts then
+        -- Keep a usable existing line across a transient failed search instead of snapping to straight-line.
+        if st.pts and (st.off or 0) <= REPLAN_OFF * 2 then return end
+        st.pts, st.seg, st.off = nil, nil, nil
+        return
+      end
+      -- Hysteresis: while still on the existing route, switch only if the new route is clearly shorter (prevents left/right path flipping).
+      if st.pts and (st.off or 0) <= REPLAN_OFF and st.left and newLen and newLen + SWITCH_YD >= st.left * (1 - SWITCH_PCT) then
+        return
+      end
+      st.pts, st.seg, st.off = pts, nil, nil
+    end
+    if prov.id == "gn" then
+      local ok = pcall(api.Route, { map = cont, x = wx, y = wy }, { map = cont, x = gx, y = gy }, { audit = false, log = false },
+        function(res) Planned(res and res.ok and res.points or nil, res and res.ok and tonumber(res.length) or nil) end)
+      if not ok then st.pending, st.at = nil, now end
+    elseif prov.id == "pathlab" then
+      local ok, started = pcall(api.FindWorldPath, cont, wx, wy, gx, gy,
+        function(path) Planned(path and path.points or nil, path and tonumber(path.length) or nil) end)
+      if not (ok and started ~= false) then st.pending, st.at = nil, now end
+    end
+  end
+  if not st.pts then return nil end
+  local ax, ay, left, off = LineAim(st, st.pts, wx, wy)
+  if not ax then return nil end
+  st.off, st.left = off, left
+  local e, n = EastNorth(cont, ax, ay, pm, px, py)
+  if e then return e, n, left end
   return nil
 end
 
@@ -294,20 +421,64 @@ function P.AimTarget(t, pm, px, py)
   local now = GetTime()
   local st = shown[key]
   if rem == nil then
-    if st then shown[key] = nil end
+    -- Transient route loss (replan in flight, combat pause, brief API gap): hold the last smoothed bearing for LOST_GRACE
+    -- seconds instead of snapping straight to t.sbearing, then smoothly glide back toward t.sbearing if the route stays absent.
+    if not st then return end
+    st.lost = st.lost or now
+    local elapsedLost = now - st.lost
+    if elapsedLost <= LOST_GRACE then
+      local rad = math.rad(st.b)
+      local len = sqrt(t.east * t.east + t.north * t.north)
+      t.east, t.north = math.sin(rad) * len, math.cos(rad) * len
+      st.t = now
+      st.gap = 0
+      return
+    end
+    local dt = min(max(now - st.t, 0), 0.5)
+    local diff = (t.sbearing - st.b + 540) % 360 - 180
+    local step = diff * (1 - exp(-dt / SMOOTH))
+    local b = (st.b + step) % 360
+    if math.abs(diff - step) < SNAP then
+      shown[key] = nil
+      return
+    end
+    st.b, st.t = b, now
+    st.gap = math.abs((t.sbearing - b + 540) % 360 - 180)
+    local rad = math.rad(b)
+    local len = sqrt(t.east * t.east + t.north * t.north)
+    t.east, t.north = math.sin(rad) * len, math.cos(rad) * len
     return
   end
-  local want = deg(atan2(east or t.east, north or t.north)) % 360
+  -- Smooth approach blend between ARRIVE_BLEND (20 yd) and ARRIVE (6 yd): seamlessly transitions from routed aim onto
+  -- the exact objective/node position with zero snap at close range.
+  local aimE, aimN = east or t.east, north or t.north
+  if east and north and t.dist and t.dist > ARRIVE and t.dist < ARRIVE_BLEND then
+    local alpha = (t.dist - ARRIVE) / (ARRIVE_BLEND - ARRIVE)
+    local rlen = sqrt(east * east + north * north)
+    local dlen = sqrt(t.east * t.east + t.north * t.north)
+    if rlen > 1e-4 and dlen > 1e-4 then
+      aimE = (east / rlen) * alpha + (t.east / dlen) * (1 - alpha)
+      aimN = (north / rlen) * alpha + (t.north / dlen) * (1 - alpha)
+    end
+  end
+  local want = deg(atan2(aimE, aimN)) % 360
   if not st or now - st.t > 60 then
     st = { b = t.sbearing, t = now }
     shown[key] = st
   end
-  local k = 1 - exp(-min(now - st.t, 0.5) / SMOOTH)
-  local b = (st.b + ((want - st.b + 540) % 360 - 180) * k) % 360
+  st.lost = nil
+  local dt = min(max(now - st.t, 0), 0.5)
+  local diff = (want - st.b + 540) % 360 - 180
+  local step = diff * (1 - exp(-dt / SMOOTH))
+  local db = ns.db
+  local cap = db and db.span > 0 and MAX_PX / (db.width / db.span) * dt or step   -- degrees this frame may turn: a fixed speed on screen
+  step = step > cap and cap or (step < -cap and -cap or step)
+  local b = (st.b + step) % 360
+  if math.abs(diff - step) < SNAP then b = want % 360 end
   st.b, st.t = b, now
   st.gap = math.abs((want - b + 540) % 360 - 180)
   t.pdist = rem
-  local len = sqrt((east or t.east) ^ 2 + (north or t.north) ^ 2)
+  local len = sqrt(aimE * aimE + aimN * aimN)
   local rad = math.rad(b)
   t.east, t.north = math.sin(rad) * len, math.cos(rad) * len
 end
@@ -315,20 +486,25 @@ end
 -- True while any shown bearing is still gliding to its aim, so the markers keep updating while you stand still.
 function P.Settling()
   for _, st in pairs(shown) do
-    if st.gap and st.gap > 0.3 then return true end
+    if st.gap and st.gap > 0.05 then return true end
   end
   return false
 end
 
 -- Status and the login warning ---------------------------------------------------------------------------------------------
 
--- One line per provider for the debug report and the settings page.
+-- One line per provider for the debug report and the settings page. The addon names are left as
+-- they are; the state after each one is translated.
 function P.Status()
   local lines = {}
   local use = P.Active()
   for _, p in ipairs(PROVIDERS) do
     local on, api = Enabled(p.addon), p.get() ~= nil
-    lines[#lines + 1] = format("%s: %s%s", p.label, on and (api and "on" or "on, not ready") or "off or not installed", use == p and "  <- in use" or "")
+    local state
+    if not on then state = L["off or not installed"]
+    elseif not api then state = L["on, not ready"]
+    else state = L["on and ready"] end
+    lines[#lines + 1] = format("%s: %s%s", p.label, state, use == p and L["  <- in use"] or "")
   end
   return lines
 end

@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 -- Install: the setup tour. It opens by itself the first time Grand Compass HUD loads (and for anyone upgrading from an earlier version), and
 -- /gcompass install runs it again at any time. Seven short pages: welcome, choose a look, choose what the bar points to, connect the
@@ -18,7 +19,7 @@ local pageT = 1   -- fade-in progress of the current page, 0 to 1
 local function Text(parent, str, x, y, w, color, template)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
   fs:SetPoint("TOPLEFT", x, y); fs:SetWidth(w); fs:SetJustifyH("LEFT"); fs:SetWordWrap(true)
-  fs:SetText(str)
+  ns.LocText(fs, str)
   if color then fs:SetTextColor(color[1], color[2], color[3]) end
   return fs
 end
@@ -34,9 +35,20 @@ end
 -- 1. Welcome: what the tour covers, as four small cards.
 local function BuildWelcome(p)
   local title = p:CreateFontString(nil, "OVERLAY"); title:SetFont(STANDARD_TEXT_FONT, 32, "OUTLINE")
-  title:SetPoint("TOP", p, "TOP", 0, -22); title:SetText("Welcome to Grand Compass HUD"); title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  title:SetPoint("TOP", p, "TOP", 0, -22); ns.LocText(title, "Welcome to Grand Compass HUD"); title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+  -- A longer translation is shrunk until it fits inside the window instead of running past its edges.
+  local function FitTitle()
+    local size = 32
+    title:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    while title:GetStringWidth() > W - 40 and size > 18 do
+      size = size - 2
+      title:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    end
+  end
+  FitTitle()
+  ns.OnLocaleChange(FitTitle)
   local sub = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  sub:SetPoint("TOP", title, "BOTTOM", 0, -8); sub:SetText("A compass bar for your adventures"); sub:SetTextColor(GREY[1], GREY[2], GREY[3])
+  sub:SetPoint("TOP", title, "BOTTOM", 0, -8); ns.LocText(sub, "A compass bar for your adventures"); sub:SetTextColor(GREY[1], GREY[2], GREY[3])
   local CARDS = {
     { "1", "A look", "Pick a theme. The bar on your screen changes as you choose." },
     { "2", "Markers", "Choose what it points to: quests, party, herbs, ore, chests." },
@@ -52,13 +64,28 @@ local function BuildWelcome(p)
     edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1); edge:SetColorTexture(unpack(UI.RULE))
     local bg = card:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.09, 0.09, 0.10, 1)
     local num = card:CreateFontString(nil, "OVERLAY"); num:SetFont(STANDARD_TEXT_FONT, 26, "OUTLINE")
-    num:SetPoint("TOPLEFT", 12, -10); num:SetText(c[1]); num:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    num:SetPoint("TOPLEFT", 12, -10); num:SetText(c[1]); num:SetTextColor(GOLD[1], GOLD[2], GOLD[3])   -- a numeral, the same in every language
     local head = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    head:SetPoint("TOPLEFT", 12, -46); head:SetText(c[2]); head:SetTextColor(1, 1, 1)
+    head:SetPoint("TOPLEFT", 12, -46); ns.LocText(head, c[2]); head:SetTextColor(1, 1, 1)
     Text(card, c[3], 12, -68, cw - 22, GREY, "GameFontHighlightSmall")
   end
   local foot = Text(p, "About a minute. Every choice can be changed later with /gcompass or by right-clicking the bar.", 40, -290, W - 80, GREY, "GameFontHighlightSmall")
   foot:SetJustifyH("CENTER")
+
+  -- Language first: everything after this page is read in whatever is chosen here, and the tour
+  -- re-letters itself at once so the choice can be seen before going on.
+  local LAB_W, GAP, LANG_W = 80, 6, 180
+  local lx = (W - (LAB_W + GAP + LANG_W)) / 2   -- the label and the dropdown are centred as one group
+  local langLabel = Text(p, "Language", lx, -334, LAB_W, GREY, "GameFontNormal")
+  langLabel:SetJustifyH("RIGHT")
+  local langBtn, _, langUpdate = ns.UI.Dropdown(p, lx + LAB_W + GAP, -330, LANG_W,
+    ns.LanguageLabel, ns.LanguageList,
+    function(code) ns.SetLanguage(code) end,
+    "GCHInstallLanguagePopup", 220)
+  UI.Tip(langBtn, "Language",
+    "The language Grand Compass HUD's own labels, tooltips and messages are written in. Automatic follows the language your game client runs in, which is what most players want. It can be changed at any time in /gcompass.",
+    "ANCHOR_RIGHT")
+  p.OnOpen = langUpdate   -- the face shows the saved choice each time the page is opened
 end
 
 -- 2. Look: a row of swatches, one per theme, plus previous and next.
@@ -88,9 +115,9 @@ local function BuildLook(p)
     local match = ns.MatchTheme()
     local idx = 0
     for i, n in ipairs(list) do if n == match then idx = i end end
-    if ns.DaylightOn() then name:SetText("Daylight"); count:SetText("Colors follow the game clock")
-    elseif idx > 0 then name:SetText(match); count:SetText(format("%d of %d", idx, #list))
-    else name:SetText("Custom"); count:SetText("Your current settings") end
+    if ns.DaylightOn() then name:SetText(L["Daylight"]); count:SetText(L["Colors follow the game clock"])
+    elseif idx > 0 then name:SetText(ns.ThemeLabel(match)); count:SetText(format(L["%d of %d"], idx, #list))
+    else name:SetText(L["Custom"]); count:SetText(L["Your current settings"]) end
     for i, s in ipairs(swatches) do
       local on = (i == idx) and not ns.DaylightOn()
       s.edge:SetVertexColor(on and GOLD[1] or 0.25, on and GOLD[2] or 0.25, on and GOLD[3] or 0.25, 1)
@@ -128,7 +155,7 @@ local function BuildLook(p)
     local c = d and (d.cardinalColor or d.mk_color) or { 1, 0.82, 0, 1 }
     fill:SetVertexColor(c[1], c[2], c[3], 1)
     s:SetScript("OnClick", function() Pick(n) end)
-    s:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(n, 1, 1, 1); GameTooltip:Show() end)
+    s:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(ns.ThemeLabel(n), 1, 1, 1); GameTooltip:Show() end)
     s:SetScript("OnLeave", function() GameTooltip:Hide() end)
     swatches[i] = s
   end
@@ -188,27 +215,27 @@ local function BuildData(p)
       marks[i]:SetTexture(good and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady")
     end
     local b = s.built
-    Row(1, "Node data (built in)", b and format("%d herbs, %d ore, %d chests", b.counts.herb, b.counts.ore, b.counts.box) or "missing", b ~= nil)
+    Row(1, L["Node data (built in)"], b and format(L["%d herbs, %d ore, %d chests"], b.counts.herb, b.counts.ore, b.counts.box) or L["missing"], b ~= nil)
     local inst, readable, n = ns.RareStatus()
-    Row(2, "Rare NPC data (built in)", readable and format("%d rares", n) or "missing", readable)
-    Row(3, "GatherLite / GatherMate2 (optional)", (s.gl and "GatherLite found") or (s.gm2 and "GatherMate2 found") or "none found, not needed", true)
+    Row(2, L["Rare NPC data (built in)"], readable and format(L["%d rares"], n) or L["missing"], readable)
+    Row(3, L["GatherLite / GatherMate2 (optional)"], (s.gl and L["GatherLite found"]) or (s.gm2 and L["GatherMate2 found"]) or L["none found, not needed"], true)
     if s.gl or s.gm2 then btn:Enable() else btn:Disable() end
     local g = s.own
     if g and g.counts then
-      result:SetText(format("Added from your addons: %d herbs, %d ore, %d chests.", g.counts.herb, g.counts.ore, g.counts.box)); result:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+      result:SetText(format(L["Added from your addons: %d herbs, %d ore, %d chests."], g.counts.herb, g.counts.ore, g.counts.box)); result:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     elseif s.gl or s.gm2 then
-      result:SetText("Optional: press the button to add nodes from your addons."); result:SetTextColor(GREY[1], GREY[2], GREY[3])
+      result:SetText(L["Optional: press the button to add nodes from your addons."]); result:SetTextColor(GREY[1], GREY[2], GREY[3])
     else
-      result:SetText("No addon to read. The built-in data is in use."); result:SetTextColor(GREY[1], GREY[2], GREY[3])
+      result:SetText(L["No addon to read. The built-in data is in use."]); result:SetTextColor(GREY[1], GREY[2], GREY[3])
     end
     if s.gl and (s.gm2 or s.data) then
-      note:SetText("GatherLite and GatherMate2 overlap and can interfere with each other. Consider turning GatherMate2 off in the AddOns list.")
+      note:SetText(L["GatherLite and GatherMate2 overlap and can interfere with each other. Consider turning GatherMate2 off in the AddOns list."])
     else
       note:SetText("")
     end
   end
   btn = UI.Button(p, "Add From My Addons", 24, -258, 210, function()
-    btn:Disable(); result:SetText("Reading nodes..."); result:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    btn:Disable(); result:SetText(L["Reading nodes..."]); result:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     C_Timer.After(0.15, function()   -- a moment for the message to show before the import runs
       for _, line in ipairs(ns.ImportGatherDataSafe()) do print("|cffd9bf4dGrand Compass HUD:|r " .. line) end
       Refresh()
@@ -218,8 +245,11 @@ local function BuildData(p)
   local hl = UI.Check(p, "Highlight Node (lights up the real herb, ore or chest when you arrive)", 24, -334,
     function() return ns.db.mk_hl ~= false end, function(v) ns.db.mk_hl = v; if ns.HighlightChanged then ns.HighlightChanged() end end)
   hl:SetHitRectInsets(0, -440, 0, 0)
-  Text(p, "Warning: " .. (ns.HL_WARN or ""), 48, -358, 480, ORANGE, "GameFontHighlightSmall")
-  p.OnOpen = function() Refresh(); hl:SetChecked(ns.db.mk_hl ~= false) end
+  local hlWarn = Text(p, "", 48, -358, 480, ORANGE, "GameFontHighlightSmall")
+  p.OnOpen = function()
+    hlWarn:SetText(format(L["Warning: %s"], ns.HighlightWarning()))
+    Refresh(); hl:SetChecked(ns.db.mk_hl ~= false)
+  end
 end
 
 -- 5. Walking routes: which route addons are installed. Grand Compass HUD plans no routes itself; it reads them from one of these.
@@ -250,10 +280,10 @@ local function BuildRoutes(p)
     for _, r in ipairs(rows) do
       local ready = r.prov.get() ~= nil
       if ready then
-        r.state:SetText(using == r.prov and "Found and in use." or "Found, not in use.")
+        r.state:SetText(using == r.prov and L["Found and in use."] or L["Found, not in use."])
         r.state:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
       else
-        r.state:SetText("Not found or switched off. Get it at:")
+        r.state:SetText(L["Not found or switched off. Get it at:"])
         r.state:SetTextColor(ORANGE[1], ORANGE[2], ORANGE[3])
       end
       r.box:SetShown(not ready)
@@ -327,11 +357,18 @@ local function Go(n)
     elseif i < cur then d:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.45); d:SetSize(8, 8)
     else d:SetVertexColor(0.4, 0.4, 0.4, 1); d:SetSize(8, 8) end
   end
-  stepText:SetText(format("Step %d of %d", cur, STEPS))
+  stepText:SetText(format(L["Step %d of %d"], cur, STEPS))
   backBtn:SetEnabled(cur > 1)
-  nextBtn:SetText(cur == 1 and "Begin" or cur == STEPS and "Finish" or "Next")
+  nextBtn:SetText(cur == 1 and L["Begin"] or cur == STEPS and L["Finish"] or L["Next"])
   if ns.RefreshSettings then ns.RefreshSettings() end   -- keep every checkbox in step with the saved settings
 end
+
+-- A language picked on the first page re-letters the tour straight away: the fixed wording is put
+-- back by the localization layer, and showing the page again refreshes the step counter, the
+-- buttons and everything the page works out for itself.
+ns.OnLocaleChange(function()
+  if frame and frame:IsShown() and cur > 0 then Go(cur) end
+end)
 
 local told
 local function Build()
@@ -345,13 +382,13 @@ local function Build()
   tinsert(UISpecialFrames, "GCHInstall")   -- Esc closes it
 
   local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", 20, -14); title:SetText("GRAND COMPASS HUD SETUP")
+  title:SetPoint("TOPLEFT", 20, -14); ns.LocText(title, "GRAND COMPASS HUD SETUP")
   stepText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   stepText:SetPoint("TOPRIGHT", -96, -19); stepText:SetTextColor(GREY[1], GREY[2], GREY[3])
   local skip = CreateFrame("Button", nil, f)
   skip:SetSize(70, 18); skip:SetPoint("TOPRIGHT", -16, -17)
   local skipText = skip:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  skipText:SetAllPoints(); skipText:SetJustifyH("RIGHT"); skipText:SetText("Skip tour"); skipText:SetTextColor(GREY[1], GREY[2], GREY[3])
+  skipText:SetAllPoints(); skipText:SetJustifyH("RIGHT"); ns.LocText(skipText, "Skip tour"); skipText:SetTextColor(GREY[1], GREY[2], GREY[3])
   skip:SetScript("OnEnter", function() skipText:SetTextColor(1, 1, 1) end)
   skip:SetScript("OnLeave", function() skipText:SetTextColor(GREY[1], GREY[2], GREY[3]) end)
   skip:SetScript("OnClick", function() f:Hide() end)
@@ -378,7 +415,7 @@ local function Build()
   f:SetScript("OnHide", function()
     if ns.db then ns.db.tourDone = true end
     if ns.SetDemoMarkers then ns.SetDemoMarkers(false) end   -- the fake markers exist only while the tour is open
-    if not told then told = true; print("|cffd9bf4dGrand Compass HUD:|r setup closed. Type /gcompass install to run it again.") end
+    if not told then told = true; print("|cffd9bf4dGrand Compass HUD:|r " .. L["setup closed. Type /gcompass install to run it again."]) end
   end)
   return f
 end
@@ -405,8 +442,8 @@ end
 -- /gcompass install: after a confirmation, puts Grand Compass HUD back to a first-run state (all settings, the imported gathering data) and
 -- opens the tour. Saved themes, recorded gathering spots and the game settings Highlight Node must give back are kept.
 StaticPopupDialogs["GCH_RERUN_SETUP"] = {
-  text = "Run the Grand Compass HUD setup again? This resets every Grand Compass HUD setting and deletes its imported gathering data. Saved themes are kept.",
-  button1 = ACCEPT or "OK", button2 = CANCEL or "Cancel",
+  text = "",   -- set in ns.RerunSetup, so the wording follows the chosen language
+  button1 = ACCEPT or L["OK"], button2 = CANCEL or L["Cancel"],
   OnAccept = function()
     if not ns.db then return end
     ns.Reset()
@@ -417,7 +454,11 @@ StaticPopupDialogs["GCH_RERUN_SETUP"] = {
   OnShow = function(self) self:SetFrameStrata("TOOLTIP"); self:Raise() end,   -- above the settings menus
   timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
-function ns.RerunSetup() StaticPopup_Show("GCH_RERUN_SETUP") end
+-- Asks before putting Grand Compass HUD back to a first-run state and opening the tour.
+function ns.RerunSetup()
+  StaticPopupDialogs["GCH_RERUN_SETUP"].text = L["Run the Grand Compass HUD setup again? This resets every Grand Compass HUD setting and deletes its imported gathering data. Saved themes are kept."]
+  StaticPopup_Show("GCH_RERUN_SETUP")
+end
 
 -- First run: a few seconds after entering the world, once, waiting for combat to end.
 local ev = CreateFrame("Frame")

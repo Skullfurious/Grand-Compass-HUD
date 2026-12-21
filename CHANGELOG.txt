@@ -1,3 +1,13 @@
+Grand Compass HUD 1.0.6
+
+Grand Compass HUD can now be read in French, and the language it is read in is a setting rather than whatever the game client happens to be running in.
+
+New. French (frFR) translation, contributed by RomainDel. A Language setting, in /gcompass under Size & Fade and on the first page of the setup tour: Automatic follows your game client, or pick English or Français yourself. The choice takes effect at once, with no reload, and is kept through a settings reset and through an update that starts the setup tour again. Text that has no translation yet is shown in English rather than going blank.
+
+Changed. Built-in theme names are translated where they are shown. The name a theme is stored under never changes, so saved themes, the theme list and theme codes work exactly as before and codes stay compatible between languages. The walking route lines under Data Sources now read "on and ready", "on, not ready" or "off or not installed".
+
+Fixed. In the marker menu's Advanced panel, Master Opacity and Faded Opacity no longer overlap Party Class Colors.
+
 Grand Compass HUD 1.0.5
 
 Herb, ore and chest positions now ship with Grand Compass HUD, current as of the release date (12,239 herbs, 6,680 ore, 2,644 chests, from GatherLite's Forever data). GatherLite or GatherMate2 is no longer needed for the gathering markers.
@@ -60,7 +70,7 @@ New node log. When you gather a herb, vein or chest that is not within 8 yards o
 
 Grand Compass HUD 1.0.1
 
-RareScanner loading warning. Grand Compass HUD no longer lists a file from RareScanner in its own load list, which made the game print "Error loading RareScanner/Tables/NpcInfoTables.lua" for anyone without RareScanner. Rare NPC spawn points and patrol paths are now built into Grand Compass HUD in a single data file (RareData.lua), merged from the RareScanner and Questie databases with permission. No other addon is needed for rare markers. Grand Compass HUD records your rare kills itself and hides those rares for 30 minutes. RareScanner is not needed; its kill records are honored too when it is installed.
+RareScanner loading warning. Grand Compass HUD no longer lists a file from RareScanner in its own load list, which made the game print "Error loading RareScanner/Tables/NpcInfoTables.lua" for anyone without RareScanner. Rare NPC spawn points and patrol paths are now built into Grand Compass HUD in a single data file (RareData.lua), merged from the RareScanner and Questie databases. No other addon is needed for rare markers. Grand Compass HUD records your rare kills itself and hides those rares for 30 minutes. RareScanner is not needed; its kill records are honored too when it is installed.
 
 Taint. Grand Compass HUD no longer asks the game to rebuild its status bars when the default XP bar is shown again. Calling that from an addon taints the game's code and can block protected actions such as entering Edit Mode.
 
