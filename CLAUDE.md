@@ -68,7 +68,7 @@ Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `Ra
 3. Syntax-check and lint every file; confirm every file in the TOC exists.
 4. Confirm saved themes survive the update.
 5. Commit with the trailer lines the session requires. The release is a single commit.
-6. Build the zip with one top-level `GrandCompassHUD/` folder (from `git archive`, no `.git`).
+6. Commit, confirm `git status --short` is clean, then build the zip with `..\deploy.ps1 GrandCompassHUD -ZipOnly` (one top-level `GrandCompassHUD/` folder, no `.git`, `.md` or `.py` files).
 7. Push, tag and publish only when the user asks.
 
 ## Working with the user
@@ -77,3 +77,20 @@ Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `Ra
 - Be direct and realistic. No flattery.
 - Group questions as a bulleted list at the end of a message.
 - When explaining multi-step work or command-line steps, explain why each step is taken, and explain flags.
+
+## Deploying to the game
+
+Edit and commit here, in the development folder. The copy inside the game's `Interface\AddOns` folder is build output; never edit it. `..\deploy.ps1` is the only way files get there. Run it when the user asks for a deploy or an in-game test.
+
+```powershell
+# -ExecutionPolicy Bypass lets this unsigned script run, for this one process only.
+# -File names the script; what follows it goes to the script.
+# -DryRun lists what would be copied and removed, and changes nothing.
+powershell -ExecutionPolicy Bypass -File ..\deploy.ps1 GrandCompassHUD -DryRun
+# Without a switch: deploy, then write a timestamped zip next to the script.
+powershell -ExecutionPolicy Bypass -File ..\deploy.ps1 GrandCompassHUD
+```
+
+- `-ZipOnly` packages without touching the game folder; `-NoZip` deploys without packaging.
+- If the script reports files that are newer in the game folder, stop and show the user. `-Force` overwrites them.
+- After a deploy, a Lua change needs `/reload`; a new file or a TOC change needs a full client restart.
