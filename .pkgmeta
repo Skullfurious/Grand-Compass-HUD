@@ -5,6 +5,8 @@ manual-changelog:
   markup-type: markdown
 
 ignore:
+  - full-deploy.ps1
+  - full-deploy.cmd
   - README.md
   - CLAUDE.md
   - CURSEFORGE.md

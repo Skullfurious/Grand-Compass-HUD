@@ -29,6 +29,10 @@ powershell -ExecutionPolicy Bypass -File ..\deploy.ps1 GrandCompassHUD
 - If the script reports newer files in the game folder, stop and show the user. `-Force` overwrites them.
 - A Lua change needs `/reload`. A new file or a TOC change needs a full client restart.
 
+## Full deploy
+
+`full-deploy.ps1` (double-click `full-deploy.cmd`) pushes `main` when everything is committed, deploys into the game, writes a new zip beside `..\deploy.ps1` and deletes this addon's older zips there. It takes `-DryRun` and `-Clean`. Because it pushes, run it only when the user asks for a full deploy.
+
 ## Fixed rules
 
 1. **Saved themes are lossless between updates.** This is permanent and is not up for per-request override.

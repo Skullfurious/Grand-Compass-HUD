@@ -2,3 +2,5 @@ CLAUDE.md export-ignore
 tools export-ignore
 CURSEFORGE.md export-ignore
 RELEASE_NOTES.md export-ignore
+full-deploy.ps1 export-ignore
+full-deploy.cmd export-ignore
