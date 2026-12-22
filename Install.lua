@@ -122,6 +122,7 @@ local function BuildLook(p)
       local on = (i == idx) and not ns.DaylightOn()
       s.edge:SetVertexColor(on and GOLD[1] or 0.25, on and GOLD[2] or 0.25, on and GOLD[3] or 0.25, 1)
       s:SetSize(on and 20 or 16, on and 20 or 16)
+      s:SetFrameLevel(p:GetFrameLevel() + (on and 2 or 1))   -- the active swatch overlaps its neighbors
     end
   end
   local function Pick(n) ns.ApplyTheme(n); Update() end
@@ -133,21 +134,22 @@ local function BuildLook(p)
     Pick(list[(idx - 1 + dir) % #list + 1])
   end
 
+  -- A previous or next button, centered on the height of the name panel.
   local function Arrow(label, x, dir)
-    local b = UI.Button(p, label, x, -78, 60, function() Step(dir) end)
-    b:SetHeight(72)
+    local b = UI.Button(p, label, x, -98, 32, function() Step(dir) end)
+    b:SetHeight(32)
     local fs = b:GetFontString()
-    if fs then fs:SetFont(STANDARD_TEXT_FONT, 30, "OUTLINE"); fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    if fs then fs:SetFont(STANDARD_TEXT_FONT, 18, "OUTLINE"); fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
     return b
   end
-  Arrow("<", (W - BOX_W) / 2 - 60 - 6, -1)
+  Arrow("<", (W - BOX_W) / 2 - 32 - 6, -1)
   Arrow(">", (W + BOX_W) / 2 + 6, 1)
 
   -- One swatch per theme, in the theme's accent color. Click to apply it.
   local total = #list * 19
   for i, n in ipairs(list) do
     local s = CreateFrame("Button", nil, p)
-    s:SetSize(16, 16); s:SetPoint("TOPLEFT", (W - total) / 2 + (i - 1) * 19, -176)
+    s:SetSize(16, 16); s:SetPoint("CENTER", p, "TOPLEFT", (W - total) / 2 + (i - 1) * 19 + 8, -184)   -- grows evenly when active
     s.edge = s:CreateTexture(nil, "BACKGROUND"); s.edge:SetPoint("TOPLEFT", -2, 2); s.edge:SetPoint("BOTTOMRIGHT", 2, -2)
     s.edge:SetTexture("Interface\\Buttons\\WHITE8X8")
     local fill = s:CreateTexture(nil, "ARTWORK"); fill:SetAllPoints(); fill:SetTexture("Interface\\Buttons\\WHITE8X8")
