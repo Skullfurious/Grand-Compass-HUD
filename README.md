@@ -74,7 +74,7 @@ Nothing in the game itself changes, and nothing you have saved changes. Theme na
 - **Node data (`NodeData.lua`):** Derived from **GatherLite** by Wuild (`GPL-3.0-or-later`).
 - **Rare NPC data (`RareData.lua`):** Merged from **RareScanner** (spawns and patrol paths) and **Questie** (names, levels, and additional spawns).
 - **French translation (`Locales/frFR.lua`):** Contributed by **RomainDel**.
-- **Status:** Beta (`v1.0.6`) — marker APIs on Forever continue to evolve; please share `/gcompass debug` output with feedback.
+- **Status:** Beta (`v1.0.7`) — marker APIs on Forever continue to evolve; please share `/gcompass debug` output with feedback.
 
 ---
 

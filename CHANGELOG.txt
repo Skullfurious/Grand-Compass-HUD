@@ -1,3 +1,9 @@
+Grand Compass HUD 1.0.7
+
+A small update to the setup tour.
+
+Setup tour. The previous and next buttons on the "Choose a look" page are smaller. The active theme swatch is drawn above its neighbors and grows evenly from its center.
+
 Grand Compass HUD 1.0.6
 
 Grand Compass HUD can now be read in French, and the language it is read in is a setting rather than whatever the game client happens to be running in. Markers follow walking routes more steadily, and chest markers show chests only.
