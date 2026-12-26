@@ -9,7 +9,7 @@ Grand Compass HUD places a clean rotating compass across the top of your screen�
 ## Highlights
 
 - **Rotating Compass & Built-In XP Bar** — Crisp `N / E / S / W` headings, tick marks, degrees, and an optional experience progress fill woven directly into the bar.
-- **Themes & First-Run Setup Tour** — Built-in color/font palettes, custom theme import/export codes, fading hairline rules, and a guided setup wizard (`/gcompass install`).
+- **Themes & First-Run Setup Tour** — Built-in color/font palettes, your own themes made in Grand Creator Kit, fading hairline rules, and a guided setup wizard (`/gcompass install`).
 - **Quest & Party Tracking** — Automatically integrates with **Questie** (scaling icons by distance, highlighting the focused quest, and letting you click a quest icon on the bar to focus it) or falls back cleanly to the client's native quest markers.
 - **Built-In Gathering & Rare Databases** — Ships ready to use with ~12,000 herbs, ~6,700 ore veins, ~2,600 chests, and ~420 rare NPCs (including spawn points and patrol paths), plus local 30-minute rare kill memory.
 - **Next Node & Highlight Node** — Guides you to the nearest unvisited gathering node and highlights the world object upon arrival (restoring game targeting CVars cleanly when disabled).
@@ -30,7 +30,7 @@ Grand Compass HUD places a clean rotating compass across the top of your screen�
 
 Grand Compass HUD was renamed from **CHUD**. Remove the old `CHUD` folder so two bars do not render. To carry over your settings and saved themes, close the game and copy:
 `WTF\Account\<YourAccount>\SavedVariables\CHUD.lua` -> `GrandCompassHUD.lua`
-Legacy theme codes still import cleanly, and the slash command is now `/gcompass`.
+Legacy theme codes still import in Grand Creator Kit, and the slash command is now `/gcompass`.
 
 ---
 

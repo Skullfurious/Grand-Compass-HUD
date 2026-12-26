@@ -62,7 +62,7 @@ local tip
 -- Applies the chosen font, size and outline to a tooltip label.
 local function SetFont(fs, size)
   local db = ns.db
-  local path = (db and db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT
+  local path = ns.LocaleFont((db and db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT)
   local flag = (db and (db.outlineWidth or 0) > 0) and "OUTLINE" or ""
   if not fs:SetFont(path, size, flag) then fs:SetFont(STANDARD_TEXT_FONT, size, flag) end
 end
@@ -331,44 +331,10 @@ end
 -- Colors --------------------------------------------------------------------------------------------
 -- By default the tooltip colors follow the current theme. Every text color is nudged toward white or black
 -- until it reads clearly on the tooltip's own background, so light themes get dark value colors.
-local function Chan(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
--- Relative luminance of a color, and the contrast ratio between two colors.
-local function Lum(c) return 0.2126 * Chan(c[1]) + 0.7152 * Chan(c[2]) + 0.0722 * Chan(c[3]) end
-local function Ratio(a, b)
-  local x, y = Lum(a), Lum(b)
-  if x < y then x, y = y, x end
-  return (x + 0.05) / (y + 0.05)
-end
--- Nudges a color toward black or white until it has enough contrast against bg.
-local function Ensure(c, bg, want)
-  local r = { c[1], c[2], c[3], c[4] or 1 }
-  if Ratio(r, bg) >= want then return r end
-  local target = (Lum(bg) > 0.4) and 0 or 1
-  for i = 1, 10 do
-    local f = i / 10
-    local m = { c[1] + (target - c[1]) * f, c[2] + (target - c[2]) * f, c[3] + (target - c[3]) * f, c[4] or 1 }
-    if Ratio(m, bg) >= want then return m end
-  end
-  return { target, target, target, c[4] or 1 }
-end
--- Blends two colors: f = 0 gives a, f = 1 gives b.
-local function Mix(a, b, f) return { a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + (b[3] - a[3]) * f, 1 } end
--- Picks readable tooltip text colors for the current background.
-function ns.TipAutoColors()
-  local db = ns.db
-  local bgc = (db.bgMode == "solid") and db.bgSolid or db.bgCenter
-  local bg = { bgc[1], bgc[2], bgc[3], 1 }
-  return {
-    bg = bg,
-    edge = { db.edgeColor[1], db.edgeColor[2], db.edgeColor[3], 1 },
-    accent = Ensure(db.markerColor or db.cardinalColor, bg, 3),
-    title = Ensure(db.cardinalColor, bg, 4.5),
-    text = Ensure(db.textColor, bg, 4.5),
-    -- "Remaining" is a positive green pulled toward the theme's title color; "Rested" follows the XP color.
-    good = Ensure(Mix({ 0.45, 0.95, 0.50 }, db.cardinalColor, 0.40), bg, 4.5),
-    rest = Ensure(Mix(db.xpColor, { 1, 1, 1 }, 0.25), bg, 4.5),
-  }
-end
+local Kit = ns.ThemeKit
+local Lum, Ensure = Kit.Luminance, Kit.Readable
+-- The tooltip colors the current theme gives.
+function ns.TipAutoColors() return Kit.TipColors(ns.db) end
 -- The tooltip's colors: automatic, or the player's own.
 local function Colors()
   local db = ns.db

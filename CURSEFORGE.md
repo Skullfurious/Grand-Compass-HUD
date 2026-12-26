@@ -6,7 +6,7 @@ A compass bar for World of Warcraft Forever. It shows N/E/S/W letters, ticks and
 
 ## Features
 
-- 24 built-in themes, plus your own saved themes, with codes you can share. A Daylight option changes the colors with the game's clock.
+- 24 built-in themes, plus your own, made and shared with the separate addon Grand Creator Kit. A Daylight option changes the colors with the game's clock.
 - An XP fill built into the bar, with a tooltip that shows your XP, XP remaining and rested XP. With no rested XP left, it shows XP per hour instead.
 - Markers for quests (with Questie's icons when it is installed), tracked quest, rares, treasures, herbs, ore, chests, party members and your corpse.
 - A Next Node pointer that leads you from node to node, and Highlight Node, which lights up the real herb, ore or chest when you arrive.

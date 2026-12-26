@@ -198,183 +198,45 @@ local function Slider(parent, text, x, y, width, minv, maxv, step, get, set, fmt
   return s
 end
 
--- Value formatters for sliders: a whole number, pixels and a percent.
+-- Value formatters for sliders: a whole number and a percent.
 ns.UI.Slider = Slider
 local function Plain(v) return format("%d", v) end
-local function Px(v) return format("%.1f px", v) end
 local function Pct(v) return format("%d%%", v * 100 + 0.5) end
 
--- What each color setting colors, shown when you hover its swatch.
-local COLOR_TIPS = {
-  bgSolid = "The flat plate behind the bar. Used when the background is Solid.",
-  bgCenter = "The color in the middle of the background. Used when the background is Gradient.",
-  bgEdge = "The color at the left and right ends of the background. Used when the background is Gradient.",
-  textColor = "The color of the number labels and other text on the bar.",
-  cardinalColor = "The color of the E, S and W letters.",
-  northColor = "The color of the N letter.",
-  tickColor = "The color of the tick marks.",
-  markerColor = "The color of the center marker.",
-  degreeColor = "The color of the degree readout.",
-  xpColor = "The color of the XP fill.",
-  edgeColor = "The color of the thin lines along the top and bottom edges of the bar.",
-}
--- Color swatch + label + opacity slider on one row.
-local function ColorRow(parent, text, key, x, y, noAlpha)
+-- Color swatch + label on one row.
+local function ColorRow(parent, text, key, x, y)
   local sw = CreateFrame("Button", nil, parent)
   sw:SetSize(18, 18); sw:SetPoint("TOPLEFT", x + 2, y - 2)   -- same size and inset as the checkboxes
   local border = sw:CreateTexture(nil, "BACKGROUND"); border:SetPoint("TOPLEFT", -1, 1); border:SetPoint("BOTTOMRIGHT", 1, -1)
   border:SetColorTexture(unpack(BORDER))
   local tex = sw:CreateTexture(nil, "ARTWORK"); tex:SetAllPoints()
   local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  fs:SetPoint("LEFT", sw, "RIGHT", 8, 0); fs:SetWidth(108); fs:SetJustifyH("LEFT")
+  fs:SetPoint("LEFT", sw, "RIGHT", 8, 0); fs:SetWidth(200); fs:SetJustifyH("LEFT")
   ns.LocText(fs, text)
-  if COLOR_TIPS[key] then
-    HoverTip(sw, text, function() return L[COLOR_TIPS[key]] .. " " .. L["Click to pick a color; the slider sets its opacity."] end)
-  end
   sw:SetScript("OnClick", function()
     local c = ns.db[key]
     local prev = { c[1], c[2], c[3] }
-    -- The marker menu sits in FULLSCREEN_DIALOG; lift the picker above it so it can be clicked.
+    local function Changed() Refresh(); if ns.TipColorsChanged then ns.TipColorsChanged() end end
+    -- The tooltip colors window sits in FULLSCREEN_DIALOG; lift the picker above it so it can be clicked.
     ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG"); ColorPickerFrame:SetToplevel(true); ColorPickerFrame:Raise()
     ColorPickerFrame:SetupColorPickerAndShow({
       r = c[1], g = c[2], b = c[3], hasOpacity = false,
-      swatchFunc = function() c[1], c[2], c[3] = ColorPickerFrame:GetColorRGB(); Refresh(); ns.Apply(); if ns.TipColorsChanged then ns.TipColorsChanged() end end,
-      cancelFunc = function() c[1], c[2], c[3] = prev[1], prev[2], prev[3]; Refresh(); ns.Apply(); if ns.TipColorsChanged then ns.TipColorsChanged() end end,
+      swatchFunc = function() c[1], c[2], c[3] = ColorPickerFrame:GetColorRGB(); Changed() end,
+      cancelFunc = function() c[1], c[2], c[3] = prev[1], prev[2], prev[3]; Changed() end,
     })
   end)
   refreshers[#refreshers + 1] = function() local c = ns.db[key]; tex:SetColorTexture(c[1], c[2], c[3], 1) end
-  local op = noAlpha and { Dim = function() end } or Slider(parent, nil, x + 144, y - 4, 44, 0, 1, 0.05,
-    function() return ns.db[key][4] end,
-    function(v) ns.db[key][4] = v; ns.Apply() end, Pct, false)
-  if not noAlpha and COLOR_TIPS[key] then
-    HoverTip(op, function() return format(L["%s Opacity"], L[text]) end, "How solid this color is. 100% is fully opaque, 0% hides it.")
-  end
-  sw.Dim = function(off)   -- locked while Daylight controls the colors
+  sw.Dim = function(off)   -- locked while the tooltip follows the theme
     sw:SetEnabled(not off); sw:SetAlpha(off and 0.4 or 1)
     local v = off and 0.45 or 1
     fs:SetTextColor(v, v, v)
-    op.Dim(off)
   end
   return sw
 end
 
--- Font dropdown -----------------------------------------------------------------
--- WoW cannot enumerate font files, so the list is the stock fonts plus whatever other
--- addons registered with LibSharedMedia. Each entry previews in its own typeface.
-local fontTest
--- Every font the game offers, for the font picker.
-local function FontList()
-  local list, seen = {}, {}
-  fontTest = fontTest or UIParent:CreateFontString(nil, "OVERLAY")
-  local function add(name, path)
-    if not name or not path or path == "" then return end
-    local key = path:lower()
-    if seen[key] then return end
-    local ok = pcall(function() return fontTest:SetFont(path, 12, "") end)
-    if not ok or fontTest:SetFont(path, 12, "") == false then return end   -- skip unusable files
-    seen[key] = true
-    list[#list + 1] = { name = name, path = path }
-  end
-  add("Default (Game Font)", STANDARD_TEXT_FONT)
-  add("Friz Quadrata", "Fonts\\FRIZQT__.TTF")
-  add("Arial Narrow", "Fonts\\ARIALN.TTF")
-  add("Morpheus", "Fonts\\MORPHEUS.ttf")
-  local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
-  if LSM then
-    for _, n in ipairs(LSM:List("font")) do add(n, LSM:Fetch("font", n)) end
-  end
-  return list
-end
-
--- A font picker with a scrolling list that previews each font.
-local function FontDropdown(parent, x, y, width)
-  Label(parent, "Font", x, y, "GameFontNormal")
-  local btn = CreateFrame("Button", nil, parent)
-  HoverTip(btn, "Font", "The font for the text on the bar and in the XP tooltip. The list holds the game's own fonts plus any that other addons register with LibSharedMedia.")
-  btn:SetSize(width, 24); btn:SetPoint("TOPLEFT", x, y - 20)
-  local border = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
-  border:SetPoint("TOPLEFT", -1, 1); border:SetPoint("BOTTOMRIGHT", 1, -1); border:SetColorTexture(unpack(BORDER))
-  local bg = btn:CreateTexture(nil, "BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(0.08, 0.08, 0.08, 1)
-  btn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-  local arrow = btn:CreateTexture(nil, "ARTWORK")
-  arrow:SetSize(18, 18); arrow:SetPoint("RIGHT", -3, 0)
-  arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-  local text = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  text:SetPoint("LEFT", 8, 0); text:SetPoint("RIGHT", arrow, "LEFT", -2, 0); text:SetJustifyH("LEFT")
-
-  -- Popup list: scrollable, lives above the settings window, closes on outside click / Esc.
-  local ROW = 22
-  local popup = CreateFrame("Frame", "GCHFontPopup", UIParent)
-  popup:SetSize(width, 300); popup:SetFrameStrata("FULLSCREEN_DIALOG"); popup:SetClampedToScreen(true)
-  popup:Hide()
-  local pb = popup:CreateTexture(nil, "BACKGROUND", nil, -1)
-  pb:SetPoint("TOPLEFT", -1, 1); pb:SetPoint("BOTTOMRIGHT", 1, -1); pb:SetColorTexture(unpack(BORDER))
-  local pg = popup:CreateTexture(nil, "BACKGROUND"); pg:SetAllPoints(); pg:SetColorTexture(0.06, 0.06, 0.07, 0.98)
-  tinsert(UISpecialFrames, "GCHFontPopup")
-  local scroll = CreateFrame("ScrollFrame", nil, popup, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 4, -4); scroll:SetPoint("BOTTOMRIGHT", -26, 4)
-  local child = CreateFrame("Frame", nil, scroll)
-  child:SetSize(width - 32, 10); scroll:SetScrollChild(child)
-
-  local catcher = CreateFrame("Frame", nil, UIParent)
-  catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:EnableMouse(true); catcher:Hide()
-  catcher:SetScript("OnMouseDown", function() popup:Hide() end)
-  popup:SetScript("OnShow", function() catcher:Show() end)
-  popup:SetScript("OnHide", function() catcher:Hide() end)
-
-  local rows = {}
-  local function Populate()
-    local list = FontList()
-    child:SetHeight(math.max(#list * ROW, 10))
-    for i, f in ipairs(list) do
-      local r = rows[i]
-      if not r then
-        r = CreateFrame("Button", nil, child)
-        r:SetSize(width - 32, ROW); r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-        r:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-        r.sel = r:CreateTexture(nil, "BACKGROUND"); r.sel:SetAllPoints(); r.sel:SetColorTexture(1, 0.82, 0, 0.15)
-        -- Sample of what the compass draws (a letter, digits, degree sign) in the row's own font,
-        -- so a font missing a glyph is obvious before you pick it.
-        r.sample = r:CreateFontString(nil, "OVERLAY")
-        r.sample:SetPoint("RIGHT", -4, 0); r.sample:SetJustifyH("RIGHT"); r.sample:SetWidth(46)
-        r.fs = r:CreateFontString(nil, "OVERLAY")
-        r.fs:SetPoint("LEFT", 6, 0); r.fs:SetPoint("RIGHT", r.sample, "LEFT", -4, 0); r.fs:SetJustifyH("LEFT")
-        r:SetScript("OnClick", function(self)
-          ns.db.fontName, ns.db.fontPath = self.name, self.path
-          ns.Apply(); Refresh(); popup:Hide()
-        end)
-        rows[i] = r
-      end
-      r.name, r.path = f.name, f.path
-      if r.fs:SetFont(f.path, 13, "") == false then r.fs:SetFont(STANDARD_TEXT_FONT, 13, "") end
-      if r.sample:SetFont(f.path, 13, "") == false then r.sample:SetFont(STANDARD_TEXT_FONT, 13, "") end
-      r.fs:SetText(f.name); r.fs:SetTextColor(1, 1, 1)
-      r.sample:SetText("N 90\194\176"); r.sample:SetTextColor(0.85, 0.85, 0.85)
-      r.sel:SetShown(f.name == ns.db.fontName)
-      r:Show()
-    end
-    for i = #list + 1, #rows do rows[i]:Hide() end
-    popup:SetHeight(math.min(#list * ROW + 8, 300))
-  end
-
-  btn:SetScript("OnClick", function()
-    if popup:IsShown() then popup:Hide() return end
-    Populate()
-    popup:ClearAllPoints(); popup:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2)
-    scroll:SetVerticalScroll(0)
-    popup:Show()
-  end)
-  refreshers[#refreshers + 1] = function()
-    local path = (ns.db.fontPath ~= "" and ns.db.fontPath) or STANDARD_TEXT_FONT
-    if text:SetFont(path, 12, "") == false then text:SetFont(STANDARD_TEXT_FONT, 12, "") end
-    text:SetText(ns.db.fontName)
-  end
-  return btn, popup
-end
-
--- Modal dialog (used for naming a theme and confirming a delete) ------------------------
+-- Modal dialog (used for confirmations) ------------------------
 local dialog
--- The shared popup used for naming and confirming (created on first use).
+-- The shared popup used for confirming (created on first use).
 local function GetDialog()
   if dialog then return dialog end
   local f = CreateFrame("Frame", "GCHDialog", UIParent)
@@ -388,27 +250,14 @@ local function GetDialog()
   f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   f.text:SetPoint("TOP", 0, -14); f.text:SetWidth(290)
 
-  local e = CreateFrame("EditBox", nil, f)
-  e:SetSize(280, 22); e:SetPoint("TOP", f.text, "BOTTOM", 0, -10)
-  e:SetAutoFocus(false); e:SetFontObject("GameFontHighlight"); e:SetMaxLetters(24); e:SetTextInsets(6, 6, 0, 0)
-  local eb = e:CreateTexture(nil, "BACKGROUND", nil, -1)
-  eb:SetPoint("TOPLEFT", -1, 1); eb:SetPoint("BOTTOMRIGHT", 1, -1); eb:SetColorTexture(unpack(BORDER))
-  local ef = e:CreateTexture(nil, "BACKGROUND"); ef:SetAllPoints(); ef:SetColorTexture(0.08, 0.08, 0.08, 1)
-  f.edit = e
-
-  f.err = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  f.err:SetPoint("TOP", e, "BOTTOM", 0, -6); f.err:SetWidth(290); f.err:SetTextColor(1, 0.35, 0.3)
-
   local function accept()
-    local msg = f.onYes and f.onYes(e:GetText() or "")
-    if msg then f.err:SetText(msg) else f:Hide() end
+    if f.onYes then f.onYes() end
+    f:Hide()
   end
   f.yes = Button(f, "", 0, 0, 100, accept)   -- every dialog sets its own accept label in ShowDialog
   f.yes:ClearAllPoints(); f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 14)
   f.no = Button(f, "Cancel", 0, 0, 100, function() f:Hide() end)
   f.no:ClearAllPoints(); f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 14)
-  e:SetScript("OnEnterPressed", accept)
-  e:SetScript("OnEscapePressed", function() f:Hide() end)
 
   -- Full-screen click blocker so the dialog is modal.
   local c = CreateFrame("Frame", nil, UIParent)
@@ -419,24 +268,14 @@ local function GetDialog()
   return f
 end
 
--- opts: text, edit (show a text box), default, yes (button label), onYes(text) -> error string or nil
+-- opts: text, yes (button label), onYes()
 local function ShowDialog(opts)
   local f = GetDialog()
   f.text:SetText(opts.text)
   f.onYes = opts.onYes
-  f.pendingOverwrite = nil
-  f.err:SetText("")
-  f.edit:SetMaxLetters(opts.maxLetters or 24)   -- set before the text: theme codes are long
   f.yes:SetText(opts.yes or L["OK"])
-  local h = 14 + f.text:GetStringHeight() + 10 + 16 + 24 + 14
-  if opts.edit then
-    f.edit:Show(); f.edit:SetText(opts.default or ""); h = h + 22 + 6 + 14
-  else
-    f.edit:Hide()
-  end
-  f:SetHeight(h)
+  f:SetHeight(14 + f.text:GetStringHeight() + 10 + 16 + 24 + 14)
   f:Show()
-  if opts.edit then f.edit:SetFocus(); f.edit:HighlightText() end
 end
 
 -- Generic scrolling dropdown. getItems() -> { {text, value, selected, header}, ... }
@@ -650,7 +489,7 @@ local function BuildMarkerMenu()
   Header(f, "Gathering", 14, -206, 472)
   Header(f, "Highlight Node", 14, -350, 472)
   C("Tracked Quest / Waypoint", "mk_tracked", -86,
-    "Points to the quest you are tracking (click a quest in the tracker or quest log to track it) or the map waypoint you are tracking. It shows whenever the game provides a position for it, and sticks to the edge of the bar when it is off to the side, so you know which way to turn. Not available in dungeons.")
+    "Points to the quest you are tracking (click a quest in the tracker or quest log to track it) or the map waypoint you are tracking. It shows whenever the game provides a position for it, and sticks to the edge of the bar when it is off to the side, so you know which way to turn. Not available in dungeons. With Grand Navigator installed and in use, its destination (any map pin or /gn way point) is shown too.")
   local objB = C("Quest Objectives & Turn-Ins", "mk_objectives", -109,
     "Quests in your log that have a marker on this zone's map: objective areas, and turn-in spots for quests you have completed. The positions come from the same data as the world map's quest markers, so a quest with no map marker will not show. Updates when your quest log changes. Limited by Max Distance.", function() return QuestieHides("objective") or QuestieHides("turnin") end)
   local giverB = C("Quest Givers", "mk_givers", -132,
@@ -714,9 +553,9 @@ local function BuildMarkerMenu()
     function() return ns.db.mk_giverRange end, function(v) ns.db.mk_giverRange = v; ns.MarkersStyle() end,
     function(v) return format("%d yd", v) end, true)
   local gs = Slider(adv, "Next Node Size", 14, -474, 130, 1, 2.5, 0.1,
-    function() return ns.db.mk_gnextScale or 1.6 end, function(v) ns.db.mk_gnextScale = v; ns.MarkersStyle() end,
+    function() return ns.db.mk_gnextScale or 1 end, function(v) ns.db.mk_gnextScale = v; ns.MarkersStyle() end,
     function(v) return format("%d%%", v * 100 + 0.5) end, true)
-  Tip(gs, "Next Node Size", "How large the Next Node pointer is compared with other icons on the bar. 100% is the normal icon size.")
+  Tip(gs, "Next Node Size", "How large the Next Node pointer is. At 100%, the default, it looks no larger than a quest objective icon.")
   Tip(gr, "Giver Fade Distance", "Quest giver icons are the least urgent, so they get smaller and more transparent the farther away they are. This is the distance at which they are smallest and faintest. Lower it to fade them sooner; raise it to keep them strong for longer.")
   local advBtn
   local function SetAdvanced(on)
@@ -730,10 +569,10 @@ local function BuildMarkerMenu()
   -- when the button is built.
   refreshers[#refreshers + 1] = function() SetAdvanced(ns.db.mk_advanced == true) end
   Tip(advBtn, "Advanced", "Shows or hides the second panel beside this menu: Questie, display, icon style, party, fading and the option to delete Grand Compass HUD's imported gathering data. Most players only need this menu.")
-  Tip(Button(f, "Theme Settings", 330, -8, 100, function()
+  Tip(Button(f, "Settings", 330, -8, 100, function()
     f:Hide()
     if ns.categoryID then Settings.OpenToCategory(ns.categoryID) end
-  end), "Theme Settings", "Closes this menu and opens Grand Compass HUD's main settings page: size, fonts, colors, themes and the experience bar.")
+  end), "Settings", "Closes this menu and opens Grand Compass HUD's settings page: theme, width, language and the experience bar.")
   Tip(Button(f, "Close", 434, -8, 52, function() f:Hide() end), "Close", "Closes this menu. Esc or a click outside it works too.")
 
   -- Right column: display options and icon style. Style settings are saved with themes.
@@ -767,31 +606,20 @@ local function BuildMarkerMenu()
   Tip(rg, "Max Distance", "Markers farther away than this are hidden. The tracked quest or waypoint marker ignores this and always shows. Questie icons use their own Questie Max Distance.")
 
   Header(adv, "Icon Style", X, -50, 224)
-  local sz = Slider(adv, "Icon Size", X, -86, 130, 10, 28, 1,
-    function() return ns.db.mk_size end, function(v) ns.db.mk_size = v; ns.MarkersStyle() end, Plain, true)
-  Tip(sz, "Icon Size", "How big the marker icons are, in pixels. Icon style is saved with themes.")
-  local sw = ColorRow(adv, "Icon Color", "mk_color", X, -140)
-  Tip(sw, "Icon Color", "Tints every marker icon. The slider sets opacity. New themes start with their accent color here.")
-  StyleCheck("Original Icon Colors", "mk_native", -170,
+  StyleCheck("Original Icon Colors", "mk_native", -86,
     "Keeps the game's own icon colors (gold quest marks, skulls, etc.) instead of tinting them with Icon Color.")
-  local sa = Slider(adv, "Shadow Opacity (0 = Off)", X, -202, 130, 0, 1, 0.05,
-    function() return ns.db.mk_shadowAlpha end, function(v) ns.db.mk_shadowAlpha = v; ns.MarkersStyle() end, Pct, true, 100)
-  Tip(sa, "Shadow Opacity", "How dark the drop shadow under each icon is. 0 turns it off.")
-  local sd = Slider(adv, "Shadow Distance", X, -252, 130, 0, 4, 0.5,
-    function() return ns.db.mk_shadowDist end, function(v) ns.db.mk_shadowDist = v; ns.MarkersStyle() end, Px, true)
-  Tip(sd, "Shadow Distance", "How far the shadow is offset down and to the right of the icon, in pixels.")
-  StyleCheck("Smaller When Far", "mk_depth", -308,
+  StyleCheck("Smaller When Far", "mk_depth", -109,
     "Icons shrink the farther away they are, down to 60% of Icon Size at the edge of their range. Herb, ore and chest nodes and quest icons size themselves by their own distance rules instead. The focused quest's icon is always the largest, and no icon makes the bar taller.")
-  StyleCheck("Icons Outside Bar", "mk_outside", -331,
+  StyleCheck("Icons Outside Bar", "mk_outside", -132,
     "Puts the marker icons just outside the bar instead of inside its edge. They go below the bar when it is in the upper half of the screen and above it when it is in the lower half, so they never leave the screen.")
-  StyleCheck("Party Class Colors", "t_partyColor", -514,
+  StyleCheck("Party Class Colors", "t_partyColor", -155,
     "Party icons take their class color, so each member is easy to tell apart. It works with the game's own icon colors and with a tint. The minimap shows party members as colored dots; this uses the class color for the same purpose.")
-  local rate = Slider(adv, "Icon Update Rate", X, -384, 130, 4, 60, 2,
+  local rate = Slider(adv, "Icon Update Rate", X, -210, 130, 4, 60, 2,
     function() return ns.db.mk_rate end, function(v) ns.db.mk_rate = v end,
     function(v) return format("%d /s", v) end, true)
   Tip(rate, "Icon Update Rate", "How many times per second icons close to you are re-aimed while you move. Higher is smoother, lower uses a little less CPU. Icons farther than about 150 yards, and every icon while you stand still, cost nothing extra. 4 is the old, steppy behavior.")
   if ns.QuestAreaSupported and ns.QuestAreaSupported() then
-    StyleCheck("Glow In Quest Area", "mk_areaGlow", -354,
+    StyleCheck("Glow In Quest Area", "mk_areaGlow", -178,
       "The focused quest's icon pulses with a soft glow while you are inside that quest's area (the blue zone on the map).")
   end
 
@@ -831,7 +659,7 @@ local function BuildMarkerMenu()
   end
   local masterS = Slider(adv, "Master Opacity", X, -548, 130, 0.2, 1, 0.05,
     function() return ns.db.masterAlpha or 1 end, function(v) ns.db.masterAlpha = v end, Pct, true, 100, nil, ns.defaults.masterAlpha)
-  Tip(masterS, "Master Opacity", "How solid the whole bar is, markers and XP fill included. It applies all the time, whether or not fading is on. Background Opacity in the settings page only changes the background.")
+  Tip(masterS, "Master Opacity", "How solid the whole bar is, markers and XP fill included. It applies all the time, whether or not fading is on. The opacity of the background alone is part of the theme.")
   local fadedS = Slider(adv, "Faded Opacity", X, -596, 130, 0, 1, 0.05,
     function() return ns.db.fadeAlpha or 0 end, function(v) ns.db.fadeAlpha = v end, Pct, true, 100, nil, ns.defaults.fadeAlpha)
   Tip(fadedS, "Faded Opacity", "How solid the bar is while it is faded out. 0% hides it completely until something in Show When happens, or until you move the mouse over where it sits. It never goes above Master Opacity.")
@@ -873,7 +701,7 @@ local function BuildMarkerMenu()
   local nextChk = Check(f, "Next Node", 14, -255, function() return ns.db.mk_gnext ~= false end,
     function(v) ns.db.mk_gnext = v; ns.MarkersChanged() end)
   nextChk:SetHitRectInsets(0, -110, 0, 0)
-  Tip(nextChk, "Next Node Pointer", "Draws the nearest herb, ore or chest you have not visited as a large pointer; the other nearby nodes stay on the bar as smaller icons. Once the game confirms the object in front of you it counts as visited and the pointer moves on; if you stay within 9 yards for half a second without it, the node is settled (Node Not Here when you face an empty spot). Visited and skipped nodes come back after 10 minutes (chests 20). Right-click a node to skip it. When the pointer is off the bar it stays pinned to the bar's edge, pointing the way. The Pointer button below limits it to one kind.")
+  Tip(nextChk, "Next Node Pointer", "Draws the nearest herb, ore or chest you have not visited as a large pointer; the other nearby nodes stay on the bar as smaller icons. Once the game confirms the object in front of you it counts as visited and the pointer moves on; if you stay within 9 yards for half a second without it, the node is settled (Node Not Here when you face an empty spot). Visited and skipped nodes come back after 10 minutes (chests 20). Right-click a node to skip it. When the pointer is off the bar it stays pinned to the bar's edge, pointing the way. The Pointer button below limits it to one kind. Its symbol is a herb, mining or chest icon, matching the node. It is hidden while you are dead or a ghost.")
   local hlChk = Check(f, "Highlight Node", 14, -376, function() return ns.db.mk_hl ~= false end,
     function(v)
       ns.db.mk_hl = v; if ns.HighlightChanged then ns.HighlightChanged() end
@@ -987,40 +815,36 @@ function ns.ToggleMarkerMenu()
   markerMenu:Show()
 end
 
--- Builds Grand Compass HUD's page in the game's settings window.
+-- Builds Grand Compass HUD's page in the game's settings window. It picks a theme and holds the settings that are not part of one;
+-- the themes themselves (colors, sizes, fonts, layout, icon style) are made in Grand Creator Kit.
 function ns.BuildSettings()
   local panel = CreateFrame("Frame")
   panel.name = "Grand Compass HUD"
+  local Kit = ns.ThemeKit
   local db = ns.db
   local function bind(key) return function() return db[key] end, function(v) db[key] = v; ns.Apply() end end
+  local function tip(btn, title, body, anchor) HoverTip(btn, title, body, anchor or "ANCHOR_BOTTOM") end
 
-  Label(panel, "Theme Settings", 16, -14, "GameFontNormalHuge")
-  local cmds = Label(panel, "/gcompass [unlock | lock | center | reset | install]",
-    16, -44, "GameFontHighlightSmall")
+  Label(panel, "", 16, -14, "GameFontNormalHuge"):SetText(panel.name)
+  local cmds = Label(panel, "", 16, -44, "GameFontHighlightSmall")
+  cmds:SetText("/gcompass [unlock | lock | center | reset | install]")
   cmds:SetWidth(210); cmds:SetJustifyH("LEFT"); cmds:SetWordWrap(true)   -- two lines, so the Daylight checkbox beside it never overlaps
 
-  -- Theme row: dropdown + Save + Delete -------------------------------------------------
+  -- Theme row: < dropdown > and the way to Grand Creator Kit ------------------------------
   Label(panel, "Theme", 236, -17, "GameFontNormal")
   local themeBtn, themePopup, themeUpdate
-  local saveBtn, delBtn
-  local function tip(btn, title, body, anchor)
-    btn:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, anchor or "ANCHOR_BOTTOM")
-      GameTooltip:SetText(TipText(title), 1, 1, 1)
-      GameTooltip:AddLine(TipText(body), 0.8, 0.8, 0.8, true)
-      GameTooltip:Show()
-    end)
-    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  end
   themeBtn, themePopup, themeUpdate = ListDropdown(panel, 316, -12, 124,
     function()
       if ns.DaylightOn() then return L["Daylight (Auto Colors)"] end
       local match = ns.MatchTheme()
-      return match and ns.ThemeLabel(match) or L["Custom (Unsaved)"]
+      return match and ns.ThemeLabel(match) or L["Your Custom Look"]
     end,
     function()
       local match = ns.MatchTheme()
       local items = {}
+      if db.customLook then
+        items[1] = { text = ns.ThemeLabel(ns.CUSTOM_LOOK), value = ns.CUSTOM_LOOK, selected = not match and not ns.DaylightOn() }
+      end
       local user = ns.UserThemeNames()
       if #user > 0 then
         items[#items + 1] = { text = L["Saved"], header = true }
@@ -1032,62 +856,9 @@ function ns.BuildSettings()
     end,
     function(name) ns.ApplyTheme(name) end,
     "GCHThemePopup", 210)
-  tip(themeBtn, "Theme", "A theme sets colors, layout, fonts and icon style together. The ones you saved come first, then the built-in themes. \"Custom (Unsaved)\" means your settings match no theme; Save keeps them as a new one.")
+  tip(themeBtn, "Theme", "A theme sets colors, layout, fonts and icon style together. The ones you saved come first, then the built-in themes.")
 
-  saveBtn = Button(panel, "Save", 472, -12, 56, function()
-    if ns.MatchTheme() then return end    -- identical to an existing theme: nothing to save
-    ShowDialog({
-      text = L["Name your new theme:"], edit = true, default = "", yes = L["Save"],
-      onYes = function(name)
-        name = strtrim(name)
-        if name == "" then return L["Enter a name."] end
-        if ns.IsBuiltin(name) then return L["That name belongs to a built-in theme."] end
-        local f = GetDialog()
-        if ns.db.themes[name] and f.pendingOverwrite ~= name then
-          f.pendingOverwrite = name
-          return L["A theme with that name exists. Press Save again to overwrite it."]
-        end
-        ns.SaveTheme(name)
-        Refresh()
-      end,
-    })
-  end)
-  tip(saveBtn, "Save Theme", "Saves the current look as a new theme. Disabled while your settings already match a theme, and while Daylight is on (its colors change with the clock).")
-
-  delBtn = Button(panel, "Delete", 532, -12, 60, function()
-    local name = ns.MatchTheme()
-    if not name or ns.IsBuiltin(name) then return end
-    ShowDialog({
-      text = format(L['Delete theme "%s"?'], ns.ThemeLabel(name)), yes = L["Delete"],
-      onYes = function() ns.DeleteTheme(name); Refresh() end,
-    })
-  end)
-  tip(delBtn, "Delete Theme", "Deletes the selected saved theme. Built-in themes cannot be deleted.")
-
-  -- Import and Export share a theme as a line of text.
-  local exportBtn = Button(panel, "Export", 532, -40, 60, function()
-    local name = ns.MatchTheme()
-    ShowDialog({
-      text = format(L["%s: press Ctrl+C to copy this code, then share it."], name and format(L['Theme "%s"'], ns.ThemeLabel(name)) or L["Your current look"]),
-      edit = true, default = ns.ExportTheme(name), yes = L["Done"], maxLetters = 0,
-      onYes = function() return nil end,
-    })
-  end)
-  tip(exportBtn, "Export Theme", "Shows a code for the selected theme (or your current look if it matches no theme). Copy it with Ctrl+C to share it. Anyone can paste it into Import.")
-  local importBtn = Button(panel, "Import", 472, -40, 56, function()
-    ShowDialog({
-      text = L["Paste a theme code (Ctrl+V):"], edit = true, default = "", yes = L["Import"], maxLetters = 0,
-      onYes = function(code)
-        local name, err = ns.ImportTheme(code)
-        if not name then return err end
-        Refresh()
-        print("|cffd9bf4dGrand Compass HUD:|r " .. format(L["Imported theme \"%s\". Pick it from the Theme list to use it."], name))
-      end,
-    })
-  end)
-  tip(importBtn, "Import Theme", "Adds a theme from a code someone shared. It is saved to your Saved list; pick it there to use it. Fonts are not imported, since they may not exist on your computer.")
-
-  -- Previous / Next walk the whole list (built-in, then saved) and wrap around.
+  -- Previous / Next walk the whole list (saved, then built-in) and wrap around.
   local function StepTheme(dir)
     local all = {}
     for _, n in ipairs(ns.UserThemeNames()) do all[#all + 1] = n end
@@ -1095,64 +866,39 @@ function ns.BuildSettings()
     local cur = ns.MatchTheme()
     local idx = 0
     for i, n in ipairs(all) do if n == cur then idx = i end end
-    if idx == 0 then idx = (dir > 0) and 0 or 1 end   -- unsaved look: Next starts at the first theme, Previous at the last
+    if idx == 0 then idx = (dir > 0) and 0 or 1 end   -- a look that is no theme: Next starts at the first theme, Previous at the last
     ns.ApplyTheme(all[(idx - 1 + dir) % #all + 1])
   end
   tip(Button(panel, "<", 290, -12, 24, function() StepTheme(-1) end), "Previous Theme", "Applies the theme before this one in the list. Wraps around at the start.")
   tip(Button(panel, ">", 444, -12, 24, function() StepTheme(1) end), "Next Theme", "Applies the next theme in the list. Wraps around at the end.")
+  tip(Button(panel, "Create Themes", 472, -12, 130, function()
+    local name = ns.MatchTheme()
+    Kit.OpenCreator(name and (Kit.Builtin(name) and name or Kit.SavedId(name)) or Kit.LIVE)
+  end), "Create Themes", Kit.CreateHelp)
+  refreshers[#refreshers + 1] = themeUpdate
 
-  local function themeRefresh()
-    themeUpdate()
-    local match = ns.MatchTheme()
-    if match or ns.DaylightOn() then saveBtn:Disable() else saveBtn:Enable() end
-    if match and not ns.IsBuiltin(match) then delBtn:Enable() else delBtn:Disable() end
-  end
-  refreshers[#refreshers + 1] = themeRefresh
-  ns.OnSettingsChanged = themeRefresh
-
-  -- Daylight: colors follow the game's clock; every color control is locked while it is on.
-  local colorRows = {}
+  -- Daylight: colors follow the game's clock.
   local dayChk
   dayChk = Check(panel, "Daylight: Auto Colors", 236, -46, function() return ns.DaylightOn() end,
     function(v) ns.SetDaylight(v) end)
-  dayChk:SetHitRectInsets(0, -200, 0, 0)
-  tip(dayChk, "Daylight: Auto Colors", "Colors follow the game's clock, changing every half hour: pale blue noon, warm golden hour, purple dusk, deep blue night. While it is on, every color control is greyed out and the theme list shows Daylight. Layout, fonts and icons are unaffected. Untick it to get your previous colors back. Picking a theme also turns it off.", "ANCHOR_BOTTOM")
-  refreshers[#refreshers + 1] = function()
-    dayChk.label:SetText(ns.DaylightOn() and L["Daylight On: Colors Locked"] or L["Daylight: Auto Colors"])
-    local on = ns.DaylightOn()
-    for _, r in ipairs(colorRows) do r.Dim(on) end
-    dayChk.label:SetTextColor(on and 1 or 1, on and 0.82 or 1, on and 0.2 or 1)
-  end
+  dayChk:SetHitRectInsets(0, -150, 0, 0)
+  tip(dayChk, "Daylight: Auto Colors", "Colors follow the game's clock, changing every half hour: pale blue noon, warm golden hour, purple dusk, deep blue night. Layout, fonts and markers stay as they are. Turning it off brings your colors back; picking a theme turns it off.")
 
-  -- The settings canvas is ~650 units wide and ~610 tall; columns are sized to fit, with the
-  -- vertical space spread out so nothing feels compressed.
-  -- Column A: size, font, fade ---------------------------------------------------
-  local ax, y = 16, -72
-  Header(panel, "Size & Fade", ax, y, 196)
-  local _, popup = FontDropdown(panel, ax, -108, 196)
-  y = -164
-  local function S(text, key, a, b, step, fmt, maxFn, tipText)
-    local g, set = bind(key)
-    fmt = fmt or Plain
-    local sl = Slider(panel, text, ax, y, 132, a, b, step, g, set, fmt, true, (fmt == Pct) and 100 or 1, maxFn, ns.defaults[key])
-    HoverTip(sl, text, tipText, "ANCHOR_RIGHT")
-    y = y - 48
-  end
-  -- Width's upper bound is the real UI width, so it can span the whole top of the screen.
-  S("Width", "width", 200, 1200, 10, Plain, function() return math.max(400, floor(UIParent:GetWidth())) end,
-    "How wide the bar is, in pixels. The largest value is the width of your screen.")
-  S("Height", "height", 20, 80, 1, nil, nil, "How tall the bar is, in pixels. Marker icons are never drawn taller than the bar.")
-  S("Visible Degrees", "span", 60, 360, 10, nil, nil, "How many degrees of the compass fit across the bar. A smaller number zooms in (marks and icons spread out); 360 shows the whole circle at once.")
-  S("Font Size", "fontSize", 8, 24, 1, nil, nil, "The size of the letters and numbers on the bar.")
-  S("Edge Fade Amount", "fadeAmount", 0.05, 1, 0.05, Pct, nil, "How far in from each end the fade reaches, as a share of the bar. Only has an effect while Fade Edges is on.")
-  S("Background Opacity", "bgOpacity", 0, 1, 0.05, Pct, nil, "How solid the bar's background is. 0% hides it completely.")
-  S("XP Fill Strength", "xpFillStrength", 0, 1, 0.05, Pct, nil, "How strong the XP fill's color is. Only has an effect while the XP Bar is on.")
-  S("Text Outline (0 = Off)", "outlineWidth", 0, 2, 1, Plain, nil, "The thickness of the dark outline around text, in pixels. 0 turns the outline off.")
+  local link = Check(panel, "Match All Grand Addons", 412, -46, Kit.Linked, function(v) Kit.SetLinked(v) end)
+  tip(link, "Match All Grand Addons", Kit.LinkHelp)
 
-  -- Language sits at the foot of this column, in the space the sliders leave. It is a setting like
-  -- any other: picking one takes effect at once, no reload.
-  Label(panel, "Language", ax, -547, "GameFontNormal")
-  local langBtn, langPopup, langUpdate = ListDropdown(panel, ax + 76, -542, 120,
+  -- Column A: size and language ----------------------------------------------------
+  local ax = 16
+  Header(panel, "Bar", ax, -84, 196)
+  -- The upper bound is the real UI width, so it can span the whole top of the screen.
+  local getW, setW = bind("width")
+  HoverTip(Slider(panel, "Width", ax, -120, 132, 200, 1200, 10, getW, setW, Plain, true, 1,
+    function() return math.max(400, floor(UIParent:GetWidth())) end, ns.defaults.width),
+    "Width", "How wide the bar is, in pixels. The largest value is the width of your screen.")
+  local note = Label(panel, "Height, fonts, colors and layout come from the theme.", ax, -170, "GameFontHighlightSmall")
+  note:SetWidth(196); note:SetWordWrap(true); note:SetTextColor(0.65, 0.65, 0.65)
+  Label(panel, "Language", ax, -217, "GameFontNormal")
+  local langBtn, langPopup, langUpdate = ListDropdown(panel, ax + 76, -212, 120,
     ns.LanguageLabel, ns.LanguageList,
     function(code) ns.SetLanguage(code) end,
     "GCHLanguagePopup", 190)
@@ -1161,29 +907,21 @@ function ns.BuildSettings()
     "ANCHOR_RIGHT")
   refreshers[#refreshers + 1] = langUpdate
 
-  -- Column B: display toggles + position -----------------------------------------
-  local ROW = 24   -- vertical step for every checkbox and color row, in all columns, so the spacing matches
-  local bx = 228
-  Header(panel, "Display", bx, -72, 170)
-  y = -108
+  -- Column B: display toggles --------------------------------------------------------
+  local ROW = 24   -- vertical step for every checkbox, in both columns, so the spacing matches
+  local x, y = 228, -120
   local function C(text, key, tipText)
-    local g, set = bind(key); local b = Check(panel, text, bx, y, g, set); y = y - ROW
+    local g, set = bind(key); local b = Check(panel, text, x, y, g, set); y = y - ROW
     tip(b, text, tipText, "ANCHOR_RIGHT")
     return b
   end
-  C("Show Degree Readout", "showDegrees", "Shows your heading as a number of degrees (0 to 359, 0 = north) at the center of the bar.")
-  C("Degrees Inside Bar", "degreeInline", "Draws the degree readout inside the bar and shifts the letters to make room. Only matters while Show Degree Readout is on.")
-  C("Show NE/SE/SW/NW", "showIntercardinals", "Shows the diagonal letters between N, E, S and W. Turn off for a cleaner bar.")
-  C("Show Tick Marks", "showTicks", "Draws the small marks along the bar that show degrees between the letters.")
-  C("Show Number Labels", "showNumbers", "Adds degree numbers (30, 60, 120 and so on) between the letters.")
-  C("Flip Ticks / Letters", "flipTicks", "Swaps the sides: letters below and ticks above. Marker icons inside the bar move to the opposite edge too.")
-  C("Fade Edges (Bar + BG)", "fadeEdges", "Fades the letters, ticks and icons out toward the left and right ends of the bar. Edge Fade Amount sets how far in the fade reaches.")
-  C("Edge Hairlines", "edgeLines", "Draws thin lines along the top and bottom edges of the bar, in the Edge Lines color.")
+  Header(panel, "Display", x, -84, 170)
   C("Original Icon Colors", "mk_native", "Keeps the game's own icon colors (gold quest marks, skulls and so on) on the marker icons instead of tinting them with the icon color. The same setting is in the marker menu under Icon Style.")
+  C("Scanlines (Bar + Tooltip)", "scanlines", "Thin dark horizontal lines over the bar background and inside the XP tooltip. They drift slowly down. One switch covers both.")
   C("Glitch Effect In Dungeons", "glitchFx", "Plays a short glitch animation when the compass becomes unavailable or comes back. The game withholds your facing inside some instances, so the bar shows a notice there.")
   C("Low-CPU Rendering", "optimize", "Only redraws the bar when your heading or a marker actually changes, instead of every frame. Leave it on unless you see something not updating.")
   -- Turning the right-click menu off needs a confirmation: unlocking the bar and every marker option live there.
-  local rcm = Check(panel, "Right-Click Menu", bx, y, function() return db.rightClickMenu ~= false end,
+  local rcm = Check(panel, "Right-Click Menu", x, y, function() return db.rightClickMenu ~= false end,
     function(v)
       if v then db.rightClickMenu = true; return end
       ShowDialog({
@@ -1193,111 +931,41 @@ function ns.BuildSettings()
       })
     end)   -- cancelling leaves the setting unchanged, and the Refresh after this click re-ticks the box
   tip(rcm, "Right-Click Menu", "Right-clicking the bar opens the marker menu: unlock and center the bar and every quest, rare, treasure and gathering option. Turning it off asks for confirmation. /gcompass menu still opens it.", "ANCHOR_RIGHT")
-  y = y - ROW
 
-  -- Everything about the XP fill in one place.
-  Header(panel, "Experience Bar", bx, y - 12, 170)
-  y = y - 48
+  -- Column C: everything about the XP fill in one place --------------------------------
+  x, y = 412, -120
+  Header(panel, "Experience Bar", x, -84, 232)
   C("XP Bar + Hover Tooltip", "xpBar", "Fills the bar with your experience progress toward the next level. Hover the bar to see the numbers.")
-  local pulse = Check(panel, "XP Bar Pulse On Gain", bx, y, function() return db.xpPulse end,
+  local pulse = Check(panel, "XP Bar Pulse On Gain", x, y, function() return db.xpPulse end,
     function(v) db.xpPulse = v; ns.Apply(); if v then ns.PreviewXPPulse() end end)   -- plays once so you can see it
   tip(pulse, "XP Bar Pulse On Gain", "Briefly brightens the XP fill whenever you gain experience. Ticking it plays the pulse once as a preview.", "ANCHOR_RIGHT")
   y = y - ROW
-  local wave = Check(panel, "XP Edge Wave", bx, y, function() return db.xpWave ~= false end,
+  local wave = Check(panel, "XP Edge Wave", x, y, function() return db.xpWave ~= false end,
     function(v) db.xpWave = v; ns.UpdateXP() end)
   tip(wave, "XP Edge Wave", "A small liquid ripple along the leading edge of the XP fill. Applies to horizontal bars. Also toggled with /gcompass xpwave.", "ANCHOR_RIGHT")
-  y = y - ROW
-  -- Style and direction have several states, so each is one button that cycles (a checkbox group
-  -- would let you tick two or none).
-  local function Cycler(list, key, x, yy, title, body)
-    local btn = Button(panel, "", x, yy, 170, function()
-      local cur = 1
-      for i, f in ipairs(list) do if f[1] == db[key] then cur = i end end
-      db[key] = list[cur % #list + 1][1]
-      ns.Apply(); Refresh()
-    end)
-    refreshers[#refreshers + 1] = function()
-      local label = list[1][2]
-      for _, f in ipairs(list) do if f[1] == db[key] then label = f[2] end end
-      btn:SetText(L[label])
-    end
-    tip(btn, title, function() return L[body] .. " " .. L["Click to switch to the next option."] end, "ANCHOR_RIGHT")
-    return btn
-  end
-  Cycler({ { "fadeCenter", "Style: Fade From Center" }, { "fadeBottom", "Style: Fade From Bottom" }, { "fadeTop", "Style: Fade From Top" },
-    { "band", "Style: Short Band" }, { "full", "Style: Full Height" } },
-    "xpFillStyle", bx, y, "XP Fill Style", "How the XP color is shaded vertically: fading from the center, bottom or top, as a short band, or filling the full height. XP Fill Strength sets how strong it is.")
-  y = y - 28   -- 24 px button + 4 px gap
-  Cycler({ { "left", "Fill: Left To Right" }, { "edges", "Fill: From Both Edges" }, { "center", "Fill: From Center" },
-    { "up", "Fill: Bottom To Top" }, { "down", "Fill: Top To Bottom" } },
-    "xpFillMode", bx, y, "XP Fill Direction", "Which way the XP fill grows as you gain experience: left to right, from both edges, from the center, bottom to top or top to bottom.")
-
-  -- Column C: colors -------------------------------------------------------------
-  local cx = 412
-  Header(panel, "Background", cx, -72, 232)
-  tip(Check(panel, "Solid", cx, -108, function() return db.bgMode == "solid" end,
-    function() db.bgMode = "solid"; ns.Apply() end), "Solid Background", "A flat plate behind the bar, in the Solid Color.", "ANCHOR_RIGHT")
-  tip(Check(panel, "Gradient", cx + 84, -108, function() return db.bgMode == "gradient" end,
-    function() db.bgMode = "gradient"; ns.Apply() end), "Gradient Background", "A background that is strongest in the middle and fades out toward the ends, using the Gradient Center and Gradient Edge colors.", "ANCHOR_RIGHT")
-  local function CRow(...) local r = ColorRow(...); colorRows[#colorRows + 1] = r; return r end
-  CRow(panel, "Solid Color", "bgSolid", cx, -108 - ROW)
-  CRow(panel, "Gradient Center", "bgCenter", cx, -108 - 2 * ROW)
-  CRow(panel, "Gradient Edge", "bgEdge", cx, -108 - 3 * ROW)
-
-  y = -108 - 3 * ROW - 28
-  Header(panel, "Elements", cx, y, 232)
-  y = y - 36
-  for _, r in ipairs({
-    { "Text / Numbers", "textColor" }, { "E / S / W", "cardinalColor" }, { "North", "northColor" },
-    { "Tick Marks", "tickColor" }, { "Center Marker", "markerColor" }, { "Degree Readout", "degreeColor" },
-  }) do
-    CRow(panel, r[1], r[2], cx, y); y = y - ROW
-  end
-
-  -- Marker style: two checkboxes that act as a pair (one is always on).
-  tip(Check(panel, "Marker: Short", cx, y, function() return db.markerStyle ~= "notch" end,
-    function() db.markerStyle = "short"; ns.Apply() end), "Short Marker", "The center marker is a short vertical line over the tick area.", "ANCHOR_RIGHT")
-  tip(Check(panel, "Marker: Notch", cx + 116, y, function() return db.markerStyle == "notch" end,
-    function() db.markerStyle = "notch"; ns.Apply() end), "Notch Marker", "The center marker is a small triangle at the edge of the bar, with no full-height line.", "ANCHOR_RIGHT")
   y = y - ROW - 4
-
-  Header(panel, "XP & Edge Colors", cx, y, 232)
-  y = y - 36
-  CRow(panel, "XP Bar", "xpColor", cx, y)
-  CRow(panel, "Edge Lines", "edgeColor", cx, y - ROW)
-  y = y - 2 * ROW - 4
-  do
-    local g, set = bind("scanlines")
-    local sc = Check(panel, "Scanlines (Bar + Tooltip)", cx, y, g, set)
-    sc:SetHitRectInsets(0, -170, 0, 0)
-    tip(sc, "Scanlines", "Thin dark horizontal lines over the bar background and inside the XP tooltip. They drift slowly down. One switch covers both.", "ANCHOR_RIGHT")
-    tip(Button(panel, "Tooltip Colors...", cx, y - ROW - 4, 232, function() ns.ToggleTipColors() end),
-      "Tooltip Colors", "Opens the XP tooltip color panel. By default the tooltip colors follow the theme; there you can pick your own.", "ANCHOR_RIGHT")
-  end
-
-  -- Bottom bar: resets -------------------------------------------------------------
-  local rule = panel:CreateTexture(nil, "ARTWORK")
-  rule:SetPoint("TOPLEFT", 16, -576); rule:SetSize(628, 1); rule:SetColorTexture(unpack(RULE))
-  local resetColors = Button(panel, "Reset Colors", 16, -588, 120, function() ns.ResetColors() end)
-  tip(resetColors, "Reset Colors", "Puts every color, the background opacity, the icon color and the tooltip colors back to the defaults for your faction. Layout, fonts and markers are untouched. Disabled while Daylight is on.", "ANCHOR_TOP")
-  refreshers[#refreshers + 1] = function() if ns.DaylightOn() then resetColors:Disable() else resetColors:Enable() end end
-  tip(Button(panel, "Reset Layout/Behavior", 142, -588, 160, function() ns.ResetBehavior() end),
-    "Reset Layout/Behavior", "Puts size, fonts, toggles, XP bar options and icon style back to the defaults (this also locks the bar again). Colors and position are untouched.", "ANCHOR_TOP")
-  tip(Button(panel, "Reset All Settings", 308, -588, 130, function() ns.Reset() end),
-    "Reset All Settings", "Puts every Grand Compass HUD setting back to the defaults, including Daylight and marker options. Your saved themes, recorded gathering spots and Grand Compass HUD's imported gathering data are kept.", "ANCHOR_TOP")
   local xpBtn
-  xpBtn = Button(panel, "", 444, -588, 190, function()
+  xpBtn = Button(panel, "", x, y, 232, function()
     if not ns.BlizzXPFound() then print("|cffd9bf4dGrand Compass HUD:|r " .. L["could not find the default XP bar on this client."]); return end
     ns.db.hideBlizzXP = not ns.db.hideBlizzXP
     ns.ApplyBlizzXP()
     Refresh()
   end)
   refreshers[#refreshers + 1] = function() xpBtn:SetText(format(L["Default XP Bar: %s"], ns.db.hideBlizzXP and L["Hidden"] or L["Shown"])) end
-  tip(xpBtn, "Default XP Bar", "Shows or hides the game's own experience bar at the bottom of the screen. Grand Compass HUD includes its own XP tracker (the fill on the bar, with the numbers when you hover it; see XP Bar + Hover Tooltip), so hiding the default one avoids showing the same thing twice. Keep that option on if you hide this bar.", "ANCHOR_TOP")
+  tip(xpBtn, "Default XP Bar", "Shows or hides the game's own experience bar at the bottom of the screen. Grand Compass HUD includes its own XP tracker (the fill on the bar, with the numbers when you hover it; see XP Bar + Hover Tooltip), so hiding the default one avoids showing the same thing twice. Keep that option on if you hide this bar.", "ANCHOR_RIGHT")
+  y = y - 28
+  tip(Button(panel, "Tooltip Colors...", x, y, 232, function() ns.ToggleTipColors() end),
+    "Tooltip Colors", "Opens the XP tooltip color panel. By default the tooltip colors follow the theme; there you can pick your own.", "ANCHOR_RIGHT")
+
+  -- Bottom bar ------------------------------------------------------------------------------
+  local rule = panel:CreateTexture(nil, "ARTWORK")
+  rule:SetPoint("TOPLEFT", 16, -300); rule:SetSize(628, 1); rule:SetColorTexture(unpack(RULE))
+  tip(Button(panel, "Reset All Settings", 16, -312, 180, function() ns.Reset() end),
+    "Reset All Settings", "Puts every Grand Compass HUD setting back to the defaults, including Daylight and marker options. Your saved themes, recorded gathering spots and Grand Compass HUD's imported gathering data are kept.", "ANCHOR_TOP")
 
   panel:SetScript("OnShow", Refresh)
   panel:SetScript("OnHide", function()
-    popup:Hide(); themePopup:Hide(); langPopup:Hide()
+    themePopup:Hide(); langPopup:Hide()
     if dialog then dialog:Hide() end
   end)
   local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
@@ -1353,7 +1021,7 @@ local function BuildTipColors()
   for _, r in ipairs({ { "Background", "tipBg" }, { "Border Lines", "tipEdge" }, { "Accent / Glow", "tipAccent" },
     { "Level Title", "tipTitle" }, { "Text", "tipText" },
     { "Remaining", "tipGood" }, { "Rested", "tipRest" } }) do
-    rows[#rows + 1] = ColorRow(f, r[1], r[2], 14, y, true); y = y - 28
+    rows[#rows + 1] = ColorRow(f, r[1], r[2], 14, y); y = y - 28
   end
   refreshers[#refreshers + 1] = function()
     local on = ns.db.tipAuto ~= false

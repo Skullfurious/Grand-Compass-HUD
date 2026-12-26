@@ -34,15 +34,15 @@ end
 
 -- 1. Welcome: what the tour covers, as four small cards.
 local function BuildWelcome(p)
-  local title = p:CreateFontString(nil, "OVERLAY"); title:SetFont(STANDARD_TEXT_FONT, 32, "OUTLINE")
+  local title = p:CreateFontString(nil, "OVERLAY"); ns.LocFont(title, STANDARD_TEXT_FONT, 32, "OUTLINE")
   title:SetPoint("TOP", p, "TOP", 0, -22); ns.LocText(title, "Welcome to Grand Compass HUD"); title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
   -- A longer translation is shrunk until it fits inside the window instead of running past its edges.
   local function FitTitle()
     local size = 32
-    title:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+    ns.LocFont(title, STANDARD_TEXT_FONT, size, "OUTLINE")
     while title:GetStringWidth() > W - 40 and size > 18 do
       size = size - 2
-      title:SetFont(STANDARD_TEXT_FONT, size, "OUTLINE")
+      ns.LocFont(title, STANDARD_TEXT_FONT, size, "OUTLINE")
     end
   end
   FitTitle()
@@ -97,7 +97,7 @@ local function BuildLook(p)
   boxEdge:SetPoint("TOP", p, "TOP", 0, -78); boxEdge:SetSize(BOX_W + 2, 72)
   local boxFill = p:CreateTexture(nil, "BACKGROUND", nil, 1); boxFill:SetColorTexture(0.1, 0.1, 0.12, 1)
   boxFill:SetPoint("TOPLEFT", boxEdge, "TOPLEFT", 1, -1); boxFill:SetPoint("BOTTOMRIGHT", boxEdge, "BOTTOMRIGHT", -1, 1)
-  local name = p:CreateFontString(nil, "OVERLAY"); name:SetFont(STANDARD_TEXT_FONT, 28, "OUTLINE")
+  local name = p:CreateFontString(nil, "OVERLAY"); ns.LocFont(name, STANDARD_TEXT_FONT, 28, "OUTLINE")
   name:SetPoint("TOP", p, "TOP", 0, -88); name:SetTextColor(1, 1, 1)
   local count = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   count:SetPoint("TOP", name, "BOTTOM", 0, -6); count:SetTextColor(GREY[1], GREY[2], GREY[3])

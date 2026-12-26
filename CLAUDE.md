@@ -54,10 +54,11 @@ powershell -ExecutionPolicy Bypass -File ..\deploy.ps1 GrandCompassHUD
 
 ## Where things live
 
-Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `RareData.lua`, `NodeData.lua`, `Path.lua`, `Markers.lua`, `Highlight.lua`, `Fade.lua`, `EditMode.lua`, `Tooltip.lua`, `Settings.lua`, `Install.lua`.
+Load order is in `GrandCompassHUD.toc`: `ThemeKit.lua`, `GrandCompassHUD.lua`, `Themes.lua`, `RareData.lua`, `NodeData.lua`, `Path.lua`, `Markers.lua`, `Highlight.lua`, `Fade.lua`, `EditMode.lua`, `Tooltip.lua`, `Settings.lua`, `Install.lua`.
 
 - `GrandCompassHUD.lua`: bar, compass, XP fill and tooltip hook, defaults (`ns.defaults`), saved-variable migration, `ns.Reset`, slash commands, default Blizzard XP bar hiding.
-- `Themes.lua`: built-in themes, Daylight, theme keys, apply/match/save.
+- `ThemeKit.lua`: built-in themes and the theme format, shared by every Grand addon. The master copy is `..\theme-kit\ThemeKit.lua`; change that one and run `python ..\theme-kit\sync.py`, then `python ..\theme-kit\test.py`.
+- `Themes.lua`: Daylight, theme keys, apply/match, the preview for Grand Creator Kit. Themes are made, imported and exported in Grand Creator Kit; do not add theme editing here. `db.themes` holds themes saved before that and is only read.
 - `Markers.lua`: targets, active icons, Next Node pointer, reach and visit logic, gathering import, layout, demo markers.
 - `Highlight.lua`: node highlight, soft-interact settings, reached or not-here decision.
 - `Path.lua`: the walking-route provider layer (Grand Navigator, Shortest Path Forever, PathLab): prices for the Next Node, the aim along a route, the login warning. It contains no map data and no route search; do not add any.
@@ -117,3 +118,15 @@ Load order is in `GrandCompassHUD.toc`: `GrandCompassHUD.lua`, `Themes.lua`, `Ra
 ## Publishing
 
 Pushing a tag runs `.github/workflows/release.yml`, which builds with `.pkgmeta`. `RELEASE_NOTES.md` is the release body and `CHANGELOG.txt` the history. `CURSEFORGE.md` is the master copy of the project page; paste it into CurseForge by hand.
+
+## Localization (standing rule)
+
+Every text a player sees is translated. Do this for each new or changed feature without being asked; a feature is not finished until it is done.
+
+1. Never put plain English in the UI, chat replies, tooltips, alerts, menus, setup tour or key binding names. Use `L["English text"]`, `LocText` for text set once on a widget; the English text is the key (see `Locales.lua`).
+2. Use whole sentences with `%s`/`%d` in one key. Never join translated pieces. Text kept in tables at load time is translated when it is shown.
+3. Set fonts through `LocFont`/`LocaleFont`, never a bare `SetFont`, so Chinese, Korean and Russian letters appear.
+4. In the same change, write the translation in every file in `Locales\`, matching the terms already used there. When an English text changes, its key changes in every language. When a text goes away, remove its key.
+5. Changing the language must update the new text without a reload, and long translations must fit the control.
+6. Check from the folder above this one: `python locale-kit\locales.py check GrandCompassHUD --strict`. It must report no problems. Rules, fixed terms and steps for new languages are in `..\locale-kit` (`README.md`, `GLOSSARY.md`, `TRANSLATE.md`), which is not part of this repository. A new helper that translates its own arguments goes into `..\locale-kit\projects\GrandCompassHUD.json`.
+7. Errors, logs and debug output meant for the author stay in English.

@@ -1,17 +1,32 @@
 ## Interface: 16001
 ## Title: Grand Compass HUD
 ## Notes: Rotating compass bar with themes, an XP fill, and quest, rare, party and gathering markers. /gcompass opens settings.
+## Notes-deDE: Drehende Kompassleiste mit Designs, EP-Füllung und Markierungen für Quests, seltene NSCs, Gruppe und Sammeln. /gcompass öffnet die Einstellungen.
+## Notes-esES: Barra de brújula giratoria con temas, relleno de PX y marcadores de misiones, raros, grupo y recolección. /gcompass abre los ajustes.
 ## Notes-frFR: Barre de boussole rotative avec thèmes, remplissage d'XP et marqueurs de quêtes, de rares, de groupe et de collecte. /gcompass ouvre les réglages.
+## Notes-koKR: 테마, 경험치 표시, 퀘스트·희귀·파티·채집 표시를 갖춘 회전식 나침반 바. /gcompass로 설정을 엽니다.
+## Notes-ptBR: Barra de bússola giratória com temas, preenchimento de XP e marcadores de missões, raros, grupo e coleta. /gcompass abre as configurações.
+## Notes-ruRU: Вращающаяся полоса компаса с темами, заполнением опыта и метками заданий, редких NPC, группы и ресурсов. /gcompass открывает настройки.
+## Notes-zhCN: 旋转罗盘条，带有主题、经验填充，以及任务、稀有、小队和采集标记。/gcompass 打开设置。
+## Notes-zhTW: 旋轉羅盤列，具備主題、經驗填色，以及任務、稀有、隊伍和採集標記。/gcompass 開啟設定。
 ## Author: skullfurious
 ## X-License: GPL-3.0-or-later
 ## IconTexture: Interface\AddOns\GrandCompassHUD\icon.tga
 ## Version: 1.0.7
 ## X-Curse-Project-ID: 1806361
 ## SavedVariables: GrandCompassHUDDB, GrandCompassHUDLog, CHUDDB
-## OptionalDeps: GrandNavigator, ShortestPathForever, Pathlab, GatherLite, GatherMate2, GatherMate2_Data, RareScanner, Questie
+## OptionalDeps: GrandCreatorKit, GrandNavigator, ShortestPathForever, Pathlab, GatherLite, GatherMate2, GatherMate2_Data, RareScanner, Questie
 
 Locales.lua
+Locales\deDE.lua
+Locales\esES.lua
 Locales\frFR.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+ThemeKit.lua
 GrandCompassHUD.lua
 Themes.lua
 RareData.lua

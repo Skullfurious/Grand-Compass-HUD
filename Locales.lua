@@ -21,9 +21,23 @@ local ADDON, ns = ...
 -- Showing translated text:
 --   ns.L["English text"]          looked up when it runs, so it is always in the current language
 --   ns.LocText(fontString, key)   for text set once on a widget; re-applied when the language changes
+--   ns.LocFont(fontString, path, size, flags)   SetFont with a font that has the language's letters
 --   ns.OnLocaleChange(fn)         for anything else that has to be rebuilt or re-read
 
 local DEFAULT = "enUS"
+
+-- Client locales that share another locale's translation.
+local SAME_AS = { enGB = "enUS", esMX = "esES", ptPT = "ptBR" }
+
+-- The client's own font files for alphabets the usual Latin fonts have no letters for, and the
+-- Latin files they stand in for. A font the player added themselves is never replaced.
+local FONTS = {
+  ruRU = "Fonts\\FRIZQT___CYR.TTF",
+  koKR = "Fonts\\2002.TTF",
+  zhCN = "Fonts\\ARKai_T.TTF",
+  zhTW = "Fonts\\bLEI00D.TTF",
+}
+local LATIN = { ["frizqt__.ttf"] = true, ["arialn.ttf"] = true, ["morpheus.ttf"] = true, ["skurri.ttf"] = true }
 
 local locales = {}        -- code -> { name = display name, strings = { [english] = translated } }
 local order = {}          -- codes in the order the language lists show them
@@ -42,11 +56,15 @@ ns.RegisterLocale(DEFAULT, "English", {})   -- English is the keys, so its table
 -- Looks up one text in the language in use. A key with no translation is returned unchanged.
 ns.L = setmetatable({}, { __index = function(_, key) return active[key] or key end })
 
+-- Marks a text as translatable without translating it, for text kept in a table and looked up later as L[value].
+function ns.LocKey(text) return text end
+
 -- The language the client itself runs in, when there is a translation for it; English otherwise.
 local function ClientLocale()
   local ok, code = pcall(GetLocale)
-  if ok and type(code) == "string" and locales[code] then return code end
-  return DEFAULT
+  if not ok or type(code) ~= "string" then return DEFAULT end
+  if not locales[code] then code = SAME_AS[code] end
+  return code and locales[code] and code or DEFAULT
 end
 
 -- The locale code actually in use: the saved choice, or the client's own while the choice is "auto"
@@ -88,6 +106,30 @@ end
 -- Text that is built from numbers or names is not registered here: the code that formats it runs
 -- again through its own refresh, and re-applying a plain key would wipe the formatted value.
 
+-- A font file able to show the language in use: `path`, or the language's own font when `path` is
+-- one of the client's Latin fonts and the language needs other letters.
+function ns.LocaleFont(path)
+  local own = FONTS[ns.CurrentLocale()]
+  if own and (type(path) ~= "string" or LATIN[path:lower():match("[^\\/]+$") or ""]) then return own end
+  return path
+end
+
+local fonts = setmetatable({}, { __mode = "k" })   -- widget -> what LocFont was last asked for
+
+local function SetFontNow(obj, f)
+  local ok, set = pcall(obj.SetFont, obj, ns.LocaleFont(f.path), f.size, f.flags)
+  if not ok or set == false then pcall(obj.SetFont, obj, STANDARD_TEXT_FONT, f.size, f.flags) end
+end
+
+-- Sets a widget's font now, swapped for the language's own when needed, and again after a change.
+-- Calling it again on the same widget replaces what was asked for before. Returns the widget.
+function ns.LocFont(obj, path, size, flags)
+  local f = { path = path or STANDARD_TEXT_FONT, size = size, flags = flags or "" }
+  fonts[obj] = f
+  SetFontNow(obj, f)
+  return obj
+end
+
 local texts = {}
 -- Shows the translation of `key` on a widget now, and again whenever the language changes.
 -- Returns the widget, so it can wrap a constructor call.
@@ -110,6 +152,7 @@ end
 function ns.ApplyLocale()
   local code = ns.CurrentLocale()
   active = locales[code] and locales[code].strings or {}
+  for obj, f in pairs(fonts) do SetFontNow(obj, f) end
   for i = 1, #texts do
     local t = texts[i]
     local ok, err = pcall(t.obj.SetText, t.obj, ns.L[t.key])
@@ -129,4 +172,5 @@ function ns.SetLanguage(code)
   if ns.db.language == code then return end
   ns.db.language = code
   ns.ApplyLocale()
+  if ns.Apply then ns.Apply() end   -- the bar and its markers set their own fonts
 end

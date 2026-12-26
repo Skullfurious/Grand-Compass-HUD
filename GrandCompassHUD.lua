@@ -715,7 +715,7 @@ ns.OnLocaleChange(ApplyCompassLetters)
 -- Apply settings -------------------------------------------------------------
 -- Applies the chosen font; falls back to the game font if the file is missing/invalid.
 local function SetFontSafe(fs, size, flags)
-  local path = (db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT
+  local path = ns.LocaleFont((db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT)
   flags = flags or ""
   local ok = fs:SetFont(path, size, flags)
   if ok == false then fs:SetFont(STANDARD_TEXT_FONT, size, flags) end
@@ -1391,6 +1391,8 @@ function ns.Reset()
   -- saved themes, recorded gathering spots, the imported gathering data, the chosen language and the game settings
   -- Highlight.lua must give back all survive a full reset
   local themes, nodes, gdata, hlSaved, tourDone, setupVersion = db.themes, db.nodes, db.gdata, db.hlSaved, db.tourDone, db.setupVersion
+  local look = ns.DaylightOn() and db.customLook or ns.MatchTheme() and db.customLook or ns.SnapshotTheme()   -- a look that is no theme can be picked again
+  local link = db.themeLink
   local language = db.language   -- kept for the same reason as the themes: a reset should not change the language it is read in
   for k in pairs(db) do db[k] = nil end
   for k, v in pairs(ns.defaults) do db[k] = Copy(v) end
@@ -1398,8 +1400,11 @@ function ns.Reset()
   db.nodes = nodes or {}
   db.gdata, db.hlSaved, db.tourDone, db.setupVersion = gdata, hlSaved, tourDone, setupVersion
   db.language = language or ns.defaults.language
+  db.customLook = look
+  db.themeLink = link
   db.schema = SCHEMA
   ns.Apply()
+  ns.ThemeKit.Rejoin()   -- while the Grand addons match, a reset keeps their theme
   if ns.RefreshSettings then ns.RefreshSettings() end
 end
 
@@ -1409,18 +1414,6 @@ local COLOR_KEYS = { "bgMode", "bgOpacity", "bgSolid", "bgCenter", "bgEdge", "te
 local BEHAVIOR_KEYS = { "width", "height", "span", "fontSize", "fadeEdges", "fadeAmount",
   "showDegrees", "degreeInline", "showIntercardinals", "showTicks", "flipTicks", "xpBar", "xpPulse", "xpWave", "markerStyle", "outlineWidth", "showNumbers", "edgeLines", "xpFillMode", "xpFillStyle", "xpFillStrength", "mk_size", "mk_shadowAlpha", "mk_shadowDist", "mk_native", "locked", "fontName", "fontPath", "optimize", "glitchFx" }
 ns.COLOR_KEYS, ns.BEHAVIOR_KEYS = COLOR_KEYS, BEHAVIOR_KEYS   -- used by Themes.lua
--- Resets just the listed settings to their defaults.
-local function ResetKeys(keys)
-  for _, k in ipairs(keys) do db[k] = Copy(ns.defaults[k]) end
-  ns.Apply()
-  if ns.RefreshSettings then ns.RefreshSettings() end
-end
-local TIP_KEYS = { "tipAuto", "tipBg", "tipEdge", "tipAccent", "tipTitle", "tipText", "tipGood", "tipRest" }
--- Resets the color settings to their defaults.
-function ns.ResetColors() ResetKeys(TIP_KEYS); ResetKeys(COLOR_KEYS) end
--- Resets the behavior settings to their defaults.
-function ns.ResetBehavior() ResetKeys({ "scanlines" }); ResetKeys(BEHAVIOR_KEYS) end
-
 -- Position-only resets (leave every other setting alone).
 function ns.CenterHorizontal()
   db.x = 0

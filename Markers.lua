@@ -31,6 +31,7 @@ local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 
 local MAX_ICONS = 24
 local FOCUS_SCALE = 1.3   -- the focused (primary) icon is this much larger than a normal one, but never taller than the bar
+local NODE_ART = 0.85     -- herb, ore and chest art fills its whole square, so it is drawn smaller to match the quest icons
 local FADE_SHRINK = 0.30  -- a quest giver or objective at its fade distance is this much smaller than normal ...
 local FADE_ALPHA = 0.50    -- ... and this much more transparent (both ease in with distance)
 -- Which setting holds the fade distance for each kind, and its default (yards).
@@ -231,6 +232,23 @@ local function AddTracked(pm)
       targets[#targets + 1] = trackedT
     end
   end
+end
+
+-- Adds Grand Navigator's destination as a primary marker when the game's tracking has no marker for it: a map pin that is not
+-- tracked, a /gn way point, or a quest the game gives no position for. A corpse run is left to the corpse marker.
+local function AddRouteDestination(pm)
+  local cont, wx, wy, src = ns.Path.Destination()
+  if not cont or src == "corpse" or (src == "quest" and trackedT) then return end
+  local x, y = ns.Path.OnMap(cont, wx, wy, pm)
+  if not x then return end
+  for i = 1, #targets do
+    local t = targets[i]
+    if t.kind == "tracked" then
+      local tc, tx, ty = ns.Path.TargetWorld(t)
+      if tc == cont and (tx - wx) ^ 2 + (ty - wy) ^ 2 < TRACK_DUP * TRACK_DUP then return end   -- already on the bar
+    end
+  end
+  targets[#targets + 1] = { kind = "tracked", key = "tracked:route", mapID = pm, x = x, y = y, label = L["Waypoint"], primary = true }
 end
 
 -- Adds quest objectives, turn-ins and quest givers from the game's own quest POIs.
@@ -678,7 +696,7 @@ local KEEP_PCT, KEEP_YD = 1.15, 10
 local lastRepick, lastSwitchToast = 0, 0
 local function NextNode(pm, list, prev)
   local db = ns.db
-  if db.mk_gnext == false or #list == 0 then gnextT = nil; return end
+  if db.mk_gnext == false or #list == 0 or UnitIsDeadOrGhost("player") then gnextT = nil; return end   -- no pointer while dead
   local px, py = XY(Try(C_Map.GetPlayerMapPosition, pm, "player"))
   local w, h = Try(C_Map.GetMapWorldSize, pm)
   if not (px and Num(w) and Num(h) and w > 0) then gnextT = nil; return end
@@ -994,7 +1012,7 @@ function Rebuild()
   if not ns.db or not AnyOn() then return end
   local pm = Try(C_Map.GetBestMapForUnit, "player")
   if not Num(pm) then return end
-  if On("tracked") then AddTracked(pm) else trackedQuest = nil end
+  if On("tracked") then AddTracked(pm); AddRouteDestination(pm) else trackedQuest = nil end
   questieActive = UseQuestie() and true or false
   if questieActive then
     if On("objective") or On("giver") or On("tracked") then AddQuestie(MapChain(pm), FocusedQuest()) end
@@ -1427,7 +1445,7 @@ end
 
 local function SetIcon(tex, t)
   if t.file then tex:SetTexture(t.file); tex:SetTexCoord(0, 1, 0, 1); return end   -- Questie's own icon art
-  local spec = ICON[t.kind] or {}
+  local spec = ICON[t.kind == "gnext" and t.nodeKind or t.kind] or {}   -- the Next Node shows its herb, ore or chest symbol
   local list = t.atlas and { t.atlas } or spec.atlases
   if list and C_Texture and C_Texture.GetAtlasInfo then
     for _, a in ipairs(list) do
@@ -1481,7 +1499,7 @@ local function Restyle(ic, t)
   -- The distance text only gets the game's black outline on themes that outline their text.
   -- Light themes (dark text, no outline) would otherwise be unreadable.
   local flag = ((db.outlineWidth or 0) > 0) and "OUTLINE" or ""
-  local path = (db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT
+  local path = ns.LocaleFont((db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT)
   if not ic.dist:SetFont(path, 9, flag) then ic.dist:SetFont(STANDARD_TEXT_FONT, 9, flag) end
   ic.dist:SetTextColor(tc[1], tc[2], tc[3], 1)
   ic.dist:SetAlpha(tc[4])
@@ -1523,7 +1541,7 @@ end
 local function HintStyle()
   local db = ns.db
   local h = HintFrame()
-  local path = (db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT
+  local path = ns.LocaleFont((db.fontPath and db.fontPath ~= "") and db.fontPath or STANDARD_TEXT_FONT)
   local size = (db.fontSize or 14) + 1
   if h.fontKey ~= path .. size then
     h.fontKey = path .. size
@@ -1604,6 +1622,7 @@ for i, kind in ipairs(DEMO_KINDS) do
   demo[i] = { kind = kind, bearing = (i - 1) * 30, dist = DEMO_DIST[i], gather = (kind == "herb" or kind == "ore" or kind == "box") or nil,
     primary = (kind == "gnext") or nil }
 end
+demo[1].nodeKind = "herb"   -- the demo Next Node points at a herb
 for _, t in ipairs(demo) do if not t.gather then demoNextOnly[#demoNextOnly + 1] = t end end   -- the same set without herbs, ore and chests
 -- Turns the demo markers on or off and redraws.
 function ns.SetDemoMarkers(on)
@@ -1638,17 +1657,17 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
     -- bottom; within a group the nearer icon is above the farther one. (Without a level, frames draw in the order they were
     -- created, which put the farthest icons over the nearest.)
     local lvl
-    -- Top to bottom: quest icons (objectives, turn-ins, givers), the Next Node, the tracked quest and corpse, party members,
+    -- Top to bottom: your corpse, quest icons (objectives, turn-ins, givers), the Next Node, the tracked quest, party members,
     -- rares and treasures, then gathering nodes.
-    local pr = (FADE_RANGE[t.kind] and 6) or (t.kind == "gnext" and 5) or (t.primary and 4) or (t.kind == "party" and 3)
+    local pr = (t.kind == "corpse" and 7) or (FADE_RANGE[t.kind] and 6) or (t.kind == "gnext" and 5) or (t.primary and 4) or (t.kind == "party" and 3)
       or ((t.kind == "rare" or t.kind == "treasure") and 1) or (t.gather and 0) or 1
     lvl = layerBase + 1 + pr * 40 + (39 - min(i, 39))
     if ic.lvl ~= lvl then ic.lvl = lvl; ic:SetFrameLevel(lvl) end
     local size, dim = base, 1
-    if t.primary and t.kind ~= "corpse" and t.kind ~= "gnext" then   -- the corpse is pinned like a primary but sized like a normal icon, and shrinks with distance
+    if t.primary and t.kind ~= "corpse" and t.kind ~= "gnext" then   -- the corpse is pinned like a primary; its size starts from a normal icon and shrinks with distance
       size = min(base * FOCUS_SCALE, maxSize)
     elseif t.kind == "gnext" then
-      size = min(52, base * (db.mk_gnextScale or 1.6))   -- the Next Node is meant to be seen first, so it is larger than other icons
+      size = min(52, base * NODE_ART * (db.mk_gnextScale or 1))
     elseif FADE_RANGE[t.kind] then
       -- Quest givers and objectives shrink and fade the farther away they are; each has its own distance.
       local spec = FADE_RANGE[t.kind]
@@ -1665,6 +1684,7 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
       -- Farther icons are smaller, down to FAR_SCALE of normal at the edge of their range.
       size = max(6, base * (1 - (1 - FAR_SCALE) * min(t.dist / t.limit, 1)))
     end
+    if t.kind == "corpse" then size = size * 1.25 end   -- your body is what you need to find, so it stands out
     size = floor(size * 2 + 0.5) / 2   -- half-pixel steps, so the size is not re-set for tiny changes
     if ic.sz ~= size then ic.sz = size; ic:SetSize(size, size) end
     local y
@@ -1703,7 +1723,10 @@ function ns.LayoutMarkers(b, ppd, half, fade, fadeZone)
       -- The Next Node is the one thing you are heading for, so pinned at the edge it stays fairly solid instead of vanishing.
       if t.kind == "gnext" then alpha = max(alpha, 0.65) end
       shown = shown + 1
-      if ic.ver ~= styleVer or ic.t ~= t then ic.ver = styleVer; ic.t = t; Restyle(ic, t) end
+      if ic.ver ~= styleVer or ic.t ~= t or ic.nodeKind ~= t.nodeKind then
+        ic.ver, ic.t, ic.nodeKind = styleVer, t, t.nodeKind
+        Restyle(ic, t)
+      end
       -- Distance text goes on the inner side of the icon (toward the bar's middle) inside the bar, and on the
       -- outer side when the icons are outside it.
       local flip                      -- true = distance text above the icon, false = below it

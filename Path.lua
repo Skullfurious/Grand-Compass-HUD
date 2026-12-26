@@ -323,6 +323,21 @@ local function GNDest(api)
   return gnDest
 end
 
+-- Where Grand Navigator is heading when it is the provider in use: continent, world x, y and what set it ("pin", "way", "go",
+-- "api", "trip", "quest", "corpse"). nil when it has no destination.
+function P.Destination()
+  local prov = P.Active()
+  if not (prov and prov.id == "gn") then return nil end
+  local d = GNDest(prov.get())
+  if type(d) == "table" and d.map and d.x and d.y then return d.map, d.x, d.y, d.src end
+end
+
+-- The map fractions on `uiMap` of a world point on the same continent, or nil.
+function P.OnMap(cont, wx, wy, uiMap)
+  if P.World(uiMap, 0.5, 0.5) ~= cont then return nil end
+  return MapPos(cont, wx, wy, uiMap)
+end
+
 -- Asks for an aim on this goal from the active provider: returns east, north (yards) and yards left, or nil. Grand Navigator and
 -- PathLab both give the planned line; the aim is a point a little further along that line (see LineAim), which turns smoothly at
 -- corners where the line's next vertex would swing around. The line is planned again when you are off it or it is old. When Grand
