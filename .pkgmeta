@@ -8,7 +8,9 @@ ignore:
   - full-deploy.ps1
   - full-deploy.cmd
   - README.md
+  - AGENTS.md
   - CLAUDE.md
+  - NEXT_STEPS.md
   - CURSEFORGE.md
   - RELEASE_NOTES.md
   - tools
