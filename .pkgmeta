@@ -5,12 +5,10 @@ manual-changelog:
   markup-type: markdown
 
 ignore:
-  - full-deploy.ps1
-  - full-deploy.cmd
   - README.md
   - AGENTS.md
   - CLAUDE.md
   - NEXT_STEPS.md
-  - CURSEFORGE.md
+  - CHANGELOG.txt
   - RELEASE_NOTES.md
   - tools

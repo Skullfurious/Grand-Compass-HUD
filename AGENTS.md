@@ -6,7 +6,7 @@ A compass bar addon for World of Warcraft Forever (Interface 16001). Rules share
 
 - Released: 1.0.6. The TOC, changelog and notes say 1.0.7, which is not tagged.
 - After 1.0.7 (commit 14339a7), not in the changelog: themes moved to Grand Creator Kit, seven more languages, marker fixes.
-- **Next:** describe 14339a7 under "Unreleased" at the top of `CHANGELOG.txt` and in `RELEASE_NOTES.md`, from its commit message and diff.
+- **Next:** describe 14339a7 under "Unreleased" at the top of `CHANGELOG.txt`, from its commit message and diff.
 - Backlog: `NEXT_STEPS.md`.
 
 ## Where things live
@@ -51,7 +51,6 @@ Load order is in `GrandCompassHUD.toc`.
 
 ## Release checklist
 
-1. Bump `## Version` in the TOC. Update `CHANGELOG.txt`, `README.md` and `RELEASE_NOTES.md` (the release body: short summary, **New**, **Fixed**; no install section).
+1. Update `CHANGELOG.txt` (under `Unreleased`) and `README.md`.
 2. Regenerate `NodeData.lua`. Run the full check. Confirm saved themes survive the update.
-3. Make one release commit, confirm `git status --short` is clean, then `..\deploy.ps1 GrandCompassHUD -ZipOnly` (one top-level folder, no `.git`, `.md` or `.py` files).
-4. When asked: push and tag. The tag runs `.github/workflows/release.yml` with `.pkgmeta`. Paste `CURSEFORGE.md`, the master of the project page, into CurseForge by hand.
+3. When asked: run `..\publish.ps1 GrandCompassHUD <Version>` (bumps TOC version, promotes `CHANGELOG.txt`, generates `RELEASE_NOTES.md`, commits, tags `vX.Y.Z`, pushes, and triggers `.github/workflows/release.yml` for GitHub Release + CurseForge).
