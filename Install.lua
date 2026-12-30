@@ -218,7 +218,7 @@ local function BuildData(p)
     end
     local b = s.built
     Row(1, L["Node data (built in)"], b and format(L["%d herbs, %d ore, %d chests"], b.counts.herb, b.counts.ore, b.counts.box) or L["missing"], b ~= nil)
-    local inst, readable, n = ns.RareStatus()
+    local _, readable, n = ns.RareStatus()
     Row(2, L["Rare NPC data (built in)"], readable and format(L["%d rares"], n) or L["missing"], readable)
     Row(3, L["GatherLite / GatherMate2 (optional)"], (s.gl and L["GatherLite found"]) or (s.gm2 and L["GatherMate2 found"]) or L["none found, not needed"], true)
     if s.gl or s.gm2 then btn:Enable() else btn:Disable() end

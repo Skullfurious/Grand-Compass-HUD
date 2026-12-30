@@ -1457,14 +1457,6 @@ local function Capture(cmd, fn)
   while #log > LOG_KEEP do table.remove(log, 1) end
 end
 
--- Adds a finished report (a table of lines, possibly collected asynchronously) to the log as if a command had printed it.
-function ns.LogAdd(cmd, lines)
-  local log = _G.GrandCompassHUDLog
-  if type(log) ~= "table" then log = {}; _G.GrandCompassHUDLog = log end
-  log[#log + 1] = { when = date("%Y-%m-%d %H:%M:%S"), cmd = "/gcompass " .. cmd, lines = lines }
-  while #log > LOG_KEEP do table.remove(log, 1) end
-end
-
 local logFrame
 -- Shows the log window, a text box whose contents can be copied.
 function ns.ShowLog()

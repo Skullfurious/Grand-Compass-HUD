@@ -1121,7 +1121,6 @@ local function ReleaseHeld(all)
     end
   end
 end
-function ns.HoldActive() return next(held) ~= nil end
 -- Counts the pointer's node as visited when it is close enough (and the highlight gate agrees); true if it moved on.
 local function CheckReach(t)
   if not (t and t.dist and t.key) or IsVisited(t.key) then return false end
