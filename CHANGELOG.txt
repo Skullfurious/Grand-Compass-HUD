@@ -1,3 +1,5 @@
+Unreleased
+
 1.0.7 (2026-12-29)
 
 Theme editing moves to Grand Creator Kit, seven more languages are included, and markers get several fixes alongside a small setup tour update.

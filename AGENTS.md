@@ -4,7 +4,7 @@ A compass bar addon for World of Warcraft Forever (Interface 16001). Rules share
 
 ## Status
 
-- Released: 1.0.6 (`v1.0.6`). The TOC and `RELEASE_NOTES.md` still say 1.0.7 (not tagged); all player-visible changes since 1.0.6 (setup tour polish and commit 14339a7: themes moved to Grand Creator Kit, seven more languages, marker fixes) are under `Unreleased` in `CHANGELOG.txt`.
+- Released: 1.0.7 (`v1.0.7`, tagged and published on GitHub and CurseForge `1806361`). Development version bumped to `1.0.8` (`GrandCompassHUD.toc`) with an `Unreleased` section in `CHANGELOG.txt`.
 - **Next:** remove dead code: `ns.LogAdd` (`GrandCompassHUD.lua`), `ns.HoldActive` (`Markers.lua`), the unused `inst` (`Install.lua`). Confirm nothing uses them first.
 - Backlog: `NEXT_STEPS.md`.
 
