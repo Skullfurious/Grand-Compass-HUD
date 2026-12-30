@@ -250,6 +250,18 @@ Kit.Connect({
   end,
 })
 
+Kit.RegisterHub("compass", {
+  title = "Grand Compass HUD",
+  order = 10,
+  open = function()
+    if ns.categoryID and Settings and Settings.OpenToCategory then
+      Settings.OpenToCategory(ns.categoryID)
+    end
+  end,
+  store = function() return ns.db end,
+  refresh = function() if ns.RefreshSettings then ns.RefreshSettings() end end,
+})
+
 local logout = CreateFrame("Frame")
 logout:RegisterEvent("PLAYER_LOGOUT")
 logout:SetScript("OnEvent", function() if before then Kit.client.Preview(nil) end end)
@@ -267,6 +279,7 @@ dayFrame:SetScript("OnUpdate", function(_, elapsed)
   if db.daylight and db.dayBucket ~= DayBucket() then
     ApplyDaylightColors()
     ns.Apply()
+    Kit.RefreshHub()
     if ns.RefreshSettings then ns.RefreshSettings() end
   end
 end)

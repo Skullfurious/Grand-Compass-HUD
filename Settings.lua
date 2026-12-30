@@ -931,6 +931,9 @@ function ns.BuildSettings()
       })
     end)   -- cancelling leaves the setting unchanged, and the Refresh after this click re-ticks the box
   tip(rcm, "Right-Click Menu", "Right-clicking the bar opens the marker menu: unlock and center the bar and every quest, rare, treasure and gathering option. Turning it off asks for confirmation. /gcompass menu still opens it.", "ANCHOR_RIGHT")
+  y = y - ROW
+  local hubChk = Check(panel, "Grand Minimap Button", x, y, Kit.HubShown, function(v) Kit.SetHubShown(v) end)
+  tip(hubChk, "Grand Minimap Button", Kit.HubHelp, "ANCHOR_RIGHT")
 
   -- Column C: everything about the XP fill in one place --------------------------------
   x, y = 412, -120

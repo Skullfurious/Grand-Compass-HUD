@@ -1,5 +1,8 @@
 Unreleased
 
+Added
+- Shared Grand Minimap Button: one movable, theme-colored button on the minimap with a hover/click tray that opens settings for every installed Grand addon (or opens Grand Compass HUD settings directly when installed alone). Drag to move around the minimap, right-click to hide, or toggle Grand Minimap Button in settings (synced across all Grand addons).
+
 Fixed
 - Walking routes from Grand Navigator now use its steered aim directly when following the same destination, keeping the compass pointer in lockstep with Grand Navigator's arrow across turns, stairs and stacked floors.
 - Compass-owned walking routes (Next Node, tracked quests and corpse fallback) now pass the player's live floor context and nearest-walkable fallback to Grand Navigator, tighten lookahead on sharp bends and climbs, skip drop/lift segments, and recover cleanly from segment changes or replans without getting stuck on a stale segment.

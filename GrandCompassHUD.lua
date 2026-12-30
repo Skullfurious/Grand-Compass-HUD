@@ -1393,6 +1393,7 @@ function ns.Reset()
   local themes, nodes, gdata, hlSaved, tourDone, setupVersion = db.themes, db.nodes, db.gdata, db.hlSaved, db.tourDone, db.setupVersion
   local look = ns.DaylightOn() and db.customLook or ns.MatchTheme() and db.customLook or ns.SnapshotTheme()   -- a look that is no theme can be picked again
   local link = db.themeLink
+  local hub = db.grandHub
   local language = db.language   -- kept for the same reason as the themes: a reset should not change the language it is read in
   for k in pairs(db) do db[k] = nil end
   for k, v in pairs(ns.defaults) do db[k] = Copy(v) end
@@ -1402,6 +1403,7 @@ function ns.Reset()
   db.language = language or ns.defaults.language
   db.customLook = look
   db.themeLink = link
+  db.grandHub = hub
   db.schema = SCHEMA
   ns.Apply()
   ns.ThemeKit.Rejoin()   -- while the Grand addons match, a reset keeps their theme
