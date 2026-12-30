@@ -5,7 +5,8 @@ local Kit = ns.ThemeKit
 -- A theme is a snapshot of the "look": every color and layout/behavior key, except things
 -- that are not part of a look (position, width, lock state, the CPU setting, the themes list itself).
 -- (mk_native, Original Icon Colors, is a preference like those: picking a theme must not switch it, and it must not stop a theme matching.)
-local EXCLUDE = { locked = true, optimize = true, glitchFx = true, xpPulse = true, width = true, mk_native = true }
+local EXCLUDE = { locked = true, optimize = true, glitchFx = true, xpPulse = true, width = true, mk_native = true,
+  partyArrows = true, partyArrowTarget = true, partyArrowShape = true, partyArrowScale = true }
 local KEYS = {}
 for _, list in ipairs({ ns.COLOR_KEYS, ns.BEHAVIOR_KEYS }) do
   for _, k in ipairs(list) do

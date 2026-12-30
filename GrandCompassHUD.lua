@@ -54,6 +54,10 @@ ns.defaults = {
   fadeAlpha = 0,           -- opacity while faded out
   mk_party = true,         -- party members (names show only when icons are outside the bar)
   mk_partyLimit = false,   -- true = party members obey Max Distance; false = shown at any distance (they still shrink with distance)
+  partyArrows = true,      -- class-colored direction arrow on each party member's portrait (PartyArrows.lua)
+  partyArrowTarget = true, -- also show the pointing arrow on TargetFrame / FocusFrame when targeting or focusing a party member
+  partyArrowShape = "classic", -- portrait arrow shape: "flat", "classic", "dart", "chevron" or "circle"
+  partyArrowScale = "medium",  -- portrait arrow size preset: "small", "medium", "large" or "huge"
   -- Marker style:
   t_partyColor = true,     -- party icons take their class color
   mk_herbs = false, mk_ore = false, mk_containers = false,   -- recorded gathering spots
@@ -1116,6 +1120,7 @@ function ns.Apply()
   -- can let one frame render with no anchors, which shows up as flicker while dragging sliders.
   ns.UpdateEdges(); ns.UpdateXP()
   Layout()
+  if ns.PartyArrows and ns.PartyArrows.Refresh then ns.PartyArrows.Refresh() end
   if ns.OnSettingsChanged then ns.OnSettingsChanged() end   -- keeps the theme dropdown/buttons current
 end
 

@@ -419,7 +419,7 @@ local function BuildMarkerMenu()
   -- The everyday switches sit in a grid at the top: key -> { column, row, short label }.
   local QUICK = {
     mk_tracked = { 14, -76, "Tracked Quest" }, mk_objectives = { 14, -99, "Objectives" }, mk_givers = { 14, -122, "Quest Givers" },
-    mk_party = { 176, -76, "Party" }, mk_corpse = { 176, -99, "Corpse" },
+    mk_party = { 176, -76, "Party" }, mk_corpse = { 176, -99, "Corpse" }, partyArrows = { 338, -76, ns.LocKey("Portrait Arrows") },
     mk_rares = { 14, -176, "Rare NPCs" }, mk_treasures = { 176, -176, "Map Treasures" },
     mk_herbs = { 14, -232, "Herbs" }, mk_ore = { 176, -232, "Ore" }, mk_containers = { 338, -232, "Chests" },
     mk_gnextOnly = { 176, -255, "Only Next Node" }, mk_switchToast = { 338, -255, "Switch Message" },   -- the Next Node check itself sits at the left of this row
@@ -506,11 +506,47 @@ local function BuildMarkerMenu()
     "Off (default): party members show at any distance, whenever they are in front of you. On: party members farther away than Max Distance are hidden, like other markers.")
   local smoothB = C("Smooth Party Movement", "mk_partySmooth", -323,
     "Party member positions only arrive from the game in jumps, so their icons would hop. This makes each icon glide to its newest position instead. A member who teleports or changes zone is shown at once. Turn it off to show the game's raw positions.")
-  refreshers[#refreshers + 1] = function() partyLim.Dim(not ns.db.mk_party) end
-  -- these two belong with the right column, under the icon style
-  Header(adv, "Party", 262, -432, 224)
+  local paChk = C("Party Portrait Arrows", "partyArrows", -76,
+    "Draws a class-colored arrow on each party member's portrait (FlareUI tiles or the game's party frames) pointing toward where they are. Hidden in raids, instances, and when the client hides positions.")
+  paChk:SetScript("OnClick", function(self)
+    ns.db.partyArrows = self:GetChecked() and true or false
+    if ns.PartyArrows then ns.PartyArrows.Refresh() end
+    Refresh()
+  end)
+  local paTgt = Check(adv, "Target & Focus Portrait", 264, -356, function() return ns.db.partyArrowTarget ~= false end,
+    function(v) ns.db.partyArrowTarget = v; if ns.PartyArrows then ns.PartyArrows.Refresh() end end)
+  paTgt:SetHitRectInsets(0, -190, 0, 0)
+  Tip(paTgt, "Target & Focus Portrait",
+    "Also shows the class-colored pointing arrow on the Target and Focus portraits when you target or focus a party member.")
+  local paShapeBtn = Button(adv, "", 262, -386, 224, function()
+    if ns.PartyArrows then ns.PartyArrows.NextShape() end
+    Refresh()
+  end)
+  Tip(paShapeBtn, "Arrow Shape",
+    "The picture the party portrait arrows are drawn with: flat, or one of four 3D shapes. Click to cycle.")
+  local paSizeBtn = Button(adv, "", 262, -416, 224, function()
+    if ns.PartyArrows then ns.PartyArrows.NextScale() end
+    Refresh()
+  end)
+  Tip(paSizeBtn, "Party Arrow Size",
+    "How big the arrows on the party, target and focus portraits are: small, medium, large or huge. Click to cycle.")
+  refreshers[#refreshers + 1] = function()
+    partyLim.Dim(not ns.db.mk_party)
+    local paOn = ns.db.partyArrows ~= false
+    paTgt.Dim(not paOn)
+    paShapeBtn:SetEnabled(paOn)
+    paSizeBtn:SetEnabled(paOn)
+    if ns.PartyArrows then
+      local _, shapeName = ns.PartyArrows.Shape()
+      local _, _, scaleName = ns.PartyArrows.Scale()
+      paShapeBtn:SetText(format(L["Shape: %s"], shapeName))
+      paSizeBtn:SetText(format(L["Size: %s"], scaleName))
+    end
+  end
+  -- Party options sit in the right column, between Icon Style and Master Opacity.
+  Header(adv, "Party", 262, -274, 224)
   for i, w in ipairs({ partyLim, smoothB }) do
-    w:ClearAllPoints(); w:SetPoint("TOPLEFT", adv, "TOPLEFT", 264, -468 - (i - 1) * 23)
+    w:ClearAllPoints(); w:SetPoint("TOPLEFT", adv, "TOPLEFT", 264, -310 - (i - 1) * 23)
   end
   C("Herbs", "mk_herbs", -360,
     "Herb node positions built into Grand Compass HUD (see Data Sources), plus any a refresh added, plus spots where you gathered herbs yourself. The nearest 8 show on the bar and grow as you get closer. The game gives addons no way to see live nodes, so a spot can be empty until the node respawns. Limited by Max Distance. With Next Node on, the nearest one is drawn as the large pointer instead.")
@@ -960,10 +996,45 @@ function ns.BuildSettings()
   tip(Button(panel, "Tooltip Colors...", x, y, 232, function() ns.ToggleTipColors() end),
     "Tooltip Colors", "Opens the XP tooltip color panel. By default the tooltip colors follow the theme; there you can pick your own.", "ANCHOR_RIGHT")
 
+  -- Party Portrait Arrows -------------------------------------------------------------------
+  Header(panel, "Party Portrait Arrows", 16, -286, 628)
+  local paOnChk = Check(panel, "Party Portrait Arrows", 16, -320, function() return db.partyArrows ~= false end,
+    function(v) db.partyArrows = v; if ns.PartyArrows then ns.PartyArrows.Refresh() end end)
+  tip(paOnChk, "Party Portrait Arrows",
+    "Draws a class-colored arrow on each party member's portrait (FlareUI tiles or the game's party frames) pointing toward where they are. Hidden in raids, instances, and when the client hides positions.", "ANCHOR_RIGHT")
+  local paTgtChk = Check(panel, "Target & Focus Portrait", 16, -344, function() return db.partyArrowTarget ~= false end,
+    function(v) db.partyArrowTarget = v; if ns.PartyArrows then ns.PartyArrows.Refresh() end end)
+  tip(paTgtChk, "Target & Focus Portrait",
+    "Also shows the class-colored pointing arrow on the Target and Focus portraits when you target or focus a party member.", "ANCHOR_RIGHT")
+  local paShapeMain = Button(panel, "", 228, -320, 200, function()
+    if ns.PartyArrows then ns.PartyArrows.NextShape() end
+    Refresh()
+  end)
+  tip(paShapeMain, "Arrow Shape",
+    "The picture the party portrait arrows are drawn with: flat, or one of four 3D shapes. Click to cycle.", "ANCHOR_RIGHT")
+  local paSizeMain = Button(panel, "", 440, -320, 204, function()
+    if ns.PartyArrows then ns.PartyArrows.NextScale() end
+    Refresh()
+  end)
+  tip(paSizeMain, "Party Arrow Size",
+    "How big the arrows on the party, target and focus portraits are: small, medium, large or huge. Click to cycle.", "ANCHOR_RIGHT")
+  refreshers[#refreshers + 1] = function()
+    local on = db.partyArrows ~= false
+    paTgtChk.Dim(not on)
+    paShapeMain:SetEnabled(on)
+    paSizeMain:SetEnabled(on)
+    if ns.PartyArrows then
+      local _, shapeName = ns.PartyArrows.Shape()
+      local _, _, scaleName = ns.PartyArrows.Scale()
+      paShapeMain:SetText(format(L["Shape: %s"], shapeName))
+      paSizeMain:SetText(format(L["Size: %s"], scaleName))
+    end
+  end
+
   -- Bottom bar ------------------------------------------------------------------------------
   local rule = panel:CreateTexture(nil, "ARTWORK")
-  rule:SetPoint("TOPLEFT", 16, -300); rule:SetSize(628, 1); rule:SetColorTexture(unpack(RULE))
-  tip(Button(panel, "Reset All Settings", 16, -312, 180, function() ns.Reset() end),
+  rule:SetPoint("TOPLEFT", 16, -382); rule:SetSize(628, 1); rule:SetColorTexture(unpack(RULE))
+  tip(Button(panel, "Reset All Settings", 16, -394, 180, function() ns.Reset() end),
     "Reset All Settings", "Puts every Grand Compass HUD setting back to the defaults, including Daylight and marker options. Your saved themes, recorded gathering spots and Grand Compass HUD's imported gathering data are kept.", "ANCHOR_TOP")
 
   panel:SetScript("OnShow", Refresh)

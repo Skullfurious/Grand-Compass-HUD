@@ -37,5 +37,6 @@ Highlight.lua
 Fade.lua
 EditMode.lua
 Tooltip.lua
+PartyArrows.lua
 Settings.lua
 Install.lua

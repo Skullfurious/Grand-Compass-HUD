@@ -19,3 +19,7 @@ Anything Grand Compass HUD includes that it did not write is listed here with it
 | Rare NPC data (`RareData.lua`) | Rare spawn points and patrol paths | Merged from RareScanner and Questie, as credited in `README.md`. |
 
 New entries are added as outside data or code is brought in.
+
+## Optional integration
+
+FlareUI (MIT) party and unit frames, when present, carry the party portrait arrows. No FlareUI code is included here.
