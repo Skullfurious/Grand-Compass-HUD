@@ -336,6 +336,137 @@ Kit.RegisterDebug("compass", {
   detail = function(rest) if ns.RunDebug then ns.RunDebug(rest or "") end end,
 })
 
+-- Refreshes the settings panel if it is currently built.
+local function RefreshSettings()
+  if ns.RefreshSettings then ns.RefreshSettings() end
+end
+
+-- Publishes Grand Compass HUD's key boolean toggles into the shared GrandThemeLink.settings registry (idempotent on locale change).
+local function RegisterCompassSettings()
+  if not Kit.RegisterSettings then return end
+  Kit.RegisterSettings("GrandCompassHUD", {
+    {
+      id = "compass.unlock",
+      label = L["Unlock (Drag To Move)"],
+      get = function() return ns.db ~= nil and ns.db.locked == false end,
+      set = function(v)
+        if not ns.db then return end
+        ns.db.locked = not v
+        if ns.Apply then ns.Apply() end
+        RefreshSettings()
+      end,
+      combatSafe = true,
+      keywords = "compass unlock lock bar move drag position",
+    },
+    {
+      id = "compass.xpBar",
+      label = L["XP Bar + Hover Tooltip"],
+      get = function() return ns.db ~= nil and ns.db.xpBar ~= false end,
+      set = function(v)
+        if not ns.db then return end
+        ns.db.xpBar = v and true or false
+        if ns.Apply then ns.Apply() end
+        RefreshSettings()
+      end,
+      combatSafe = true,
+      keywords = "compass xp experience bar tooltip show hide",
+    },
+    {
+      id = "compass.defaultXP",
+      label = L["Default XP Bar"],
+      get = function() return ns.db ~= nil and not ns.db.hideBlizzXP end,
+      set = function(v)
+        if not ns.db then return end
+        ns.db.hideBlizzXP = not v
+        if ns.ApplyBlizzXP then ns.ApplyBlizzXP() end
+        RefreshSettings()
+      end,
+      combatSafe = false,
+      keywords = "compass blizzard default xp bar hide show",
+    },
+    {
+      id = "compass.fadeOn",
+      label = L["Fade Out When Idle"],
+      get = function() return ns.db ~= nil and ns.db.fadeOn == true end,
+      set = function(v)
+        if not ns.db then return end
+        ns.db.fadeOn = v and true or false
+        RefreshSettings()
+      end,
+      combatSafe = true,
+      keywords = "compass fade idle hide bar auto",
+    },
+    {
+      id = "compass.partyArrows",
+      label = L["Party Portrait Arrows"],
+      get = function() return ns.db ~= nil and ns.db.partyArrows ~= false end,
+      set = function(v)
+        if not ns.db then return end
+        ns.db.partyArrows = v and true or false
+        if ns.PartyArrows and ns.PartyArrows.Refresh then ns.PartyArrows.Refresh() end
+        RefreshSettings()
+      end,
+      combatSafe = true,
+      keywords = "compass party portrait arrows direction group",
+    },
+    {
+      id = "compass.daylight",
+      label = L["Daylight: Auto Colors"],
+      get = function() return ns.DaylightOn and ns.DaylightOn() or false end,
+      set = function(v)
+        if ns.SetDaylight then ns.SetDaylight(v and true or false) end
+        RefreshSettings()
+      end,
+      combatSafe = true,
+      keywords = "compass daylight auto colors time clock theme",
+    },
+    {
+      id = "compass.scanlines",
+      label = L["Scanlines (Bar + Tooltip)"],
+      get = function() return ns.db ~= nil and ns.db.scanlines ~= false end,
+      set = function(v)
+        if not ns.db then return end
+        ns.db.scanlines = v and true or false
+        if ns.Apply then ns.Apply() end
+        RefreshSettings()
+      end,
+      combatSafe = true,
+      keywords = "compass scanlines bar tooltip crt lines",
+    },
+    {
+      id = "compass.optimize",
+      label = L["Low-CPU Rendering"],
+      get = function() return ns.db ~= nil and ns.db.optimize ~= false end,
+      set = function(v)
+        if not ns.db then return end
+        ns.db.optimize = v and true or false
+        if ns.Apply then ns.Apply() end
+        RefreshSettings()
+      end,
+      combatSafe = true,
+      keywords = "compass cpu performance optimize fps",
+    },
+    {
+      id = "compass.matchAll",
+      label = L["Match All Grand Addons"],
+      get = Kit.Linked,
+      set = function(v) Kit.SetLinked(v and true or false); RefreshSettings() end,
+      combatSafe = true,
+      keywords = "compass theme match all grand addons link sync",
+    },
+    {
+      id = "compass.hub",
+      label = L["Grand Minimap Button"],
+      get = Kit.HubShown,
+      set = function(v) Kit.SetHubShown(v and true or false); RefreshSettings() end,
+      combatSafe = true,
+      keywords = "compass minimap button hub icon",
+    },
+  })
+end
+if ns.OnLocaleChange then ns.OnLocaleChange(RegisterCompassSettings) end
+RegisterCompassSettings()
+
 local logout = CreateFrame("Frame")
 logout:RegisterEvent("PLAYER_LOGOUT")
 logout:SetScript("OnEvent", function() if before then Kit.client.Preview(nil) end end)

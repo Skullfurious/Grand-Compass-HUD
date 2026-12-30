@@ -5,7 +5,7 @@ A compass bar addon for World of Warcraft Forever (Interface 16001). Rules share
 ## Status
 
 - Released: 1.0.7 (`v1.0.7`, tagged and published on GitHub and CurseForge `1806361`). Development version bumped to `1.0.8` (`GrandCompassHUD.toc`) with an `Unreleased` section in `CHANGELOG.txt`. Dead code (`ns.LogAdd`, `ns.HoldActive`, unused `inst`) removed.
-- Latest: wired compass bar, XP tooltip, and Tooltip Colors popup to ThemeKit scanlines (enable, opacity, spacing, color) and corner ornaments toggle.
+- Latest: registered 10 boolean settings in `GrandThemeLink.settings` (with live language refresh) and registered compass bar + XP tooltip weather bounding boxes in `GrandThemeLink.weather`; compass bar, XP tooltip, and Tooltip Colors popup are wired to ThemeKit scanlines and corner ornaments.
 - **Next:** decide whether `Locales.lua` can be replaced by the shared runtime the other five addons use, keeping every saved language choice.
 - Backlog: `NEXT_STEPS.md`.
 

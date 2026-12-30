@@ -169,6 +169,9 @@ local function Build()
   end
 
   f:SetScript("OnUpdate", function(self, dt) ns.TipUpdate(self, dt) end)
+  if ns.ThemeKit and ns.ThemeKit.RegisterWeatherBox then
+    ns.ThemeKit.RegisterWeatherBox("compass.tooltip", f, { insetX = 4, topOffset = 0, priority = 50 })
+  end
   return f
 end
 

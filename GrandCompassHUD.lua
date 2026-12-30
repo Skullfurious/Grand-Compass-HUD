@@ -143,6 +143,9 @@ root:SetFrameStrata("MEDIUM")
 root:SetClampedToScreen(true)
 root:SetMovable(true)
 root:RegisterForDrag("LeftButton")
+if ns.ThemeKit and ns.ThemeKit.RegisterWeatherBox then
+  ns.ThemeKit.RegisterWeatherBox("compass.bar", root, { insetX = 4, topOffset = 0, priority = 90 })
+end
 
 -- The strip clips its children so labels/ticks vanish at the bar edges.
 local strip = CreateFrame("Frame", nil, root)
