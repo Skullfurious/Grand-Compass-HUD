@@ -273,7 +273,8 @@ function ns.TipUpdate(f, dt)
   -- scanlines: tile the 16 x 4 image across the tooltip at the theme's spacing, drifting downward
   if f.scanOn then
     local sp = f.scanSpacing or 4
-    local v0 = ((ns.db.tipAnim == false) and 0 or (t * P("scanSpeed") / sp)) % 1
+    local spd = f.scanSpeed or P("scanSpeed")
+    local v0 = ((ns.db.tipAnim == false or f.scanScroll == false) and 0 or (t * spd / sp)) % 1
     f.scan:SetTexCoord(0, (W - 4) / 16, -v0, (h - 2) / sp - v0)
   end
 
@@ -398,6 +399,8 @@ function ns.TipShow(owner, d, point, restart, preview)
   local scanCol = (pal and pal.scanlineColor) or (Lum(K.bg) > 0.4 and { 0.3, 0.3, 0.3 } or { 0, 0, 0 })
   f.scanOn = scanOn and scanAlpha > 0
   f.scanSpacing = (pal and pal.scanlineSpacing) or 4
+  f.scanScroll = not pal or pal.scanlineScroll ~= false
+  f.scanSpeed = (pal and pal.scanlineSpeed) or P("scanSpeed")
   f.glow:SetShown(FX("glow")); f.glow:SetVertexColor(ac[1], ac[2], ac[3], P("glowAlpha"))
   f.shade:SetShown(FX("shade")); f.shade:SetVertexColor(0, 0, 0, P("shadeAlpha"))
   f.scan:SetShown(f.scanOn); f.scan:SetVertexColor(scanCol[1], scanCol[2], scanCol[3], scanAlpha)
@@ -508,6 +511,8 @@ function ns.TipRefresh()
   local scanCol = (pal and pal.scanlineColor) or (Lum(K.bg) > 0.4 and { 0.3, 0.3, 0.3 } or { 0, 0, 0 })
   f.scanOn = scanOn and scanAlpha > 0
   f.scanSpacing = (pal and pal.scanlineSpacing) or 4
+  f.scanScroll = not pal or pal.scanlineScroll ~= false
+  f.scanSpeed = (pal and pal.scanlineSpeed) or P("scanSpeed")
   f.scan:SetShown(f.scanOn); f.scan:SetVertexColor(scanCol[1], scanCol[2], scanCol[3], scanAlpha)
   local themeCorners = not pal or pal.cornerOrnaments ~= false
   local nb = (previewing and themeCorners) or (FX("brackets") and themeCorners)

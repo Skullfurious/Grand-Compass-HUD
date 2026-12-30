@@ -180,22 +180,27 @@ local function NewScan()
   return t
 end
 local scanPieces = { { NewScan(), bgLin }, { NewScan(), bgRin }, { NewScan(), bgLout }, { NewScan(), bgRout } }
--- Slow downward drift, same speed as the tooltip's. Runs while scanlines are on. It only moves the texture coordinates of four
--- textures, so Low-CPU Rendering does not stop it; that setting just slows its updates a little.
-local scanOff, scanAcc, barScanOn, barScanSpacing = 0, 0, true, 4
+-- Slow downward drift matching ThemeKit's scanline scroll settings. Runs while scanlines and scroll are on. It only
+-- moves the texture coordinates of four textures, so Low-CPU Rendering just slows its updates a little.
+local scanOff, scanAcc, barScanOn, barScanSpacing, barScanScroll, barScanSpeed = 0, 0, true, 4, true, 8
 local scanDrift = CreateFrame("Frame")
 scanDrift:SetScript("OnUpdate", function(_, dt)
   local d = db
-  if not d or not barScanOn then return end
+  if not d or not barScanOn or not barScanScroll then return end
   scanAcc = scanAcc + dt
   if scanAcc < (d.optimize and 0.05 or 0.03) then return end
   local sp = barScanSpacing > 0 and barScanSpacing or 4
-  scanOff = (scanOff + scanAcc * 8 / sp) % 1
+  local spd = barScanSpeed > 0 and barScanSpeed or 8
+  scanOff = (scanOff + scanAcc * spd / sp) % 1
   scanAcc = 0
   for _, pc in ipairs(scanPieces) do
     if pc.w and pc[1]:IsShown() then pc[1]:SetTexCoord(0, pc.w / 16, -scanOff, pc.h / sp - scanOff) end
   end
 end)
+-- Returns the compass bar's current scanline scroll state (enabled, scroll, speed, phase).
+function ns.BarScanState()
+  return barScanOn, barScanScroll, barScanSpeed, scanOff
+end
 
 -- Marker, notch and degree readout: the compass parts on the overlay. Same idea as `content`.
 local contentTop = CreateFrame("Frame", nil, overlay)
@@ -1101,7 +1106,11 @@ function ns.Apply()
   local SA = pal and pal.scanlineAlpha or 0.28
   local sc = pal and pal.scanlineColor or { 0, 0, 0 }
   local sp = pal and pal.scanlineSpacing or 4
-  barScanOn, barScanSpacing = allowScan and SA > 0, sp
+  local scScroll = not pal or pal.scanlineScroll ~= false
+  local scSpeed = (pal and pal.scanlineSpeed) or 8
+  barScanOn, barScanSpacing, barScanScroll, barScanSpeed = allowScan and SA > 0, sp, scScroll, scSpeed
+  if not barScanScroll then scanOff, scanAcc = 0, 0 end
+  scanDrift:SetShown(barScanOn and barScanScroll)
   local function scanGrad(t, c1, m1, c2, m2)
     t:SetGradient("HORIZONTAL", CreateColor(sc[1], sc[2], sc[3], SA * c1[4] * m1), CreateColor(sc[1], sc[2], sc[3], SA * c2[4] * m2))
   end

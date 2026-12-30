@@ -1,6 +1,7 @@
 Unreleased
 
 Added
+- Theme Scanline Scroll & Speed: the compass bar and XP hover tooltip now honor ThemeKit's `scanlineScroll` and `scanlineSpeed` (default 8 px/s downward) settings from Grand Creator Kit, pausing scanline drift when scrolling is switched off and matching scroll speed across all Grand addons.
 - Shared Settings & Weather Registration: registered Grand Compass HUD's key boolean toggles in `GrandThemeLink.settings` (with live language updates) so addons like Grand Spotlight can search and toggle them safely, and registered the compass bar and XP hover tooltip bounding boxes in `GrandThemeLink.weather` for ambient weather interactions.
 - Theme Scanlines and Corner Ornaments: the compass bar, XP hover tooltip, and Tooltip Colors popup now honor ThemeKit's scanline settings (enable/disable, opacity, pixel spacing, and tint color) and corner ornaments toggle from Grand Creator Kit, updating live during theme previews and preserving saved theme effects when Grand Creator Kit is disabled.
 - Party Portrait Arrows (moved from Grand Navigator, works standalone): draws a class-colored direction arrow on each party member's portrait (FlareUI tiles or Blizzard PartyFrame) pointing toward them, plus a matching arrow on TargetFrame and FocusFrame when a party member is targeted or focused. Configurable in settings and the right-click marker menu (enable/disable, Target & Focus portrait toggle, flat or 4 3D arrow shapes, and size).
