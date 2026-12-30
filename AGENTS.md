@@ -45,7 +45,7 @@ Load order is in `GrandCompassHUD.toc`.
 - Popups opened from this addon's menus sit above them (`TOOLTIP` strata).
 - Every control has a tooltip saying exactly what it does, with side effects and dependencies. A feature without data says so on the control (orange label and explanation).
 - Nothing imports data automatically; only the setup tour or an explicit button does.
-- Public commands: `/gcompass`, `unlock`, `lock`, `center`, `reset`, `install`. `/gcompass debug` stays hidden.
+- Public commands: `/gcompass` (`/grandcompass`), `unlock`, `lock`, `center`, `reset`, `install`. `/gcompass debug` stays hidden (also reachable via shared `/gdebug compass`; `/gdebug` prints a short status for every installed Grand addon).
 - Premium feel: consistent spacing, no overlapping text, equal heights for side-by-side panels, smooth fades. Defaults suit new users; updates respect existing preferences unless a release deliberately resets them.
 
 ## Release checklist

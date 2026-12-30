@@ -24,7 +24,7 @@ Grand Compass HUD places a clean rotating compass across the top of your screenâ
    `AddOns\GrandCompassHUD\GrandCompassHUD.toc`
    *(Watch out for Windows "Extract All" creating an extra nested folder.)*
 2. Fully restart the game client and verify **Grand Compass HUD** is enabled on the character select screen.
-3. Open settings with `/gcompass` or right-click the compass bar for the Quick Menu.
+3. Open settings with `/gcompass` (or `/grandcompass`), or right-click the compass bar for the Quick Menu.
 
 ### Upgrading from CHUD
 
@@ -38,14 +38,15 @@ Legacy theme codes still import in Grand Creator Kit, and the slash command is n
 
 | Action / Command | What It Does |
 |---|---|
-| `/gcompass` | Open the Grand Compass HUD settings panel |
+| `/gcompass` (or `/grandcompass`) | Open the Grand Compass HUD settings panel |
 | **Right-click the bar** | Open the Quick Menu (markers, unlock, center, Data Sources) |
 | **Click a quest icon** | Focus that quest on the compass |
 | `/gcompass unlock` / `lock` | Move the compass freely or lock it in place |
 | `/gcompass center` | Re-center the compass horizontally |
 | `/gcompass reset` | Restore default position and settings |
 | `/gcompass install` | Re-run the first-time setup tour (after confirmation) |
-| `/gcompass debug` | Open a copyable diagnostics window for bug reports |
+| `/gcompass debug` | Open a copyable diagnostics window for bug reports (also `/gdebug compass`) |
+| `/gdebug` | Print a concise status summary for every installed Grand addon |
 
 ---
 

@@ -1495,7 +1495,7 @@ function ns.ShowLog()
   logFrame.edit:SetFocus(); logFrame.edit:HighlightText()
 end
 
--- Slash commands. Listed for players: /gcompass (settings), unlock, lock, center, reset, install (the setup tour).
+-- Slash commands. Listed for players: /gcompass (/grandcompass) (settings), unlock, lock, center, reset, install (the setup tour).
 -- Not listed anywhere in the UI: /gcompass menu (the marker menu, a way back in when the right-click menu is off) and
 -- /gcompass debug, which runs every diagnostic and shows the combined log in a copyable window. A single one can be run with
 -- /gcompass debug <trail | facing | probe | markers | gm | soft | log | clear | xpdemo | perf>.
@@ -1528,8 +1528,10 @@ local function RunDebug(which)
   elseif which == "perf" then Capture("debug perf", ns.PerfToggle)
   end
 end
+ns.RunDebug = RunDebug
 
 SLASH_GCOMPASS1 = "/gcompass"
+SLASH_GCOMPASS2 = "/grandcompass"
 SlashCmdList.GCOMPASS = function(msg)
   msg = strlower(strtrim(msg or ""))
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")

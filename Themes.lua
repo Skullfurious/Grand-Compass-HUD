@@ -263,6 +263,35 @@ Kit.RegisterHub("compass", {
   refresh = function() if ns.RefreshSettings then ns.RefreshSettings() end end,
 })
 
+-- Concise status summary for the shared /gdebug command.
+local function DebugStatus()
+  local ver = "?"
+  if C_AddOns and C_AddOns.GetAddOnMetadata then
+    local ok, v = pcall(C_AddOns.GetAddOnMetadata, ADDON, "Version")
+    if ok and type(v) == "string" and v ~= "" then ver = v end
+  end
+  local bar = _G.GCHFrame
+  local shown = bar and bar.IsShown and (select(2, pcall(bar.IsShown, bar)) and "shown" or "hidden") or "not-built"
+  local lock = (ns.db and ns.db.locked == false) and "unlocked" or "locked"
+  local theme = CurrentId() or "custom"
+  local prov = ns.Path and ns.Path.Active and ns.Path.Active()
+  local route = prov and prov.label or "none"
+  local daylight = ns.DaylightOn and ns.DaylightOn() and "on" or "off"
+  local lowCPU = (ns.db and ns.db.optimize ~= false) and "on" or "off"
+  return {
+    string.format("v%s | bar=%s (%s) | theme=%s | route=%s", ver, shown, lock, tostring(theme), route),
+    string.format("daylight=%s | lowCPU=%s | matchAll=%s", daylight, lowCPU, Kit.Linked() and "on" or "off"),
+  }
+end
+
+Kit.RegisterDebug("compass", {
+  title = "Grand Compass HUD",
+  order = 10,
+  aliases = { "hud", "gcompass" },
+  status = DebugStatus,
+  detail = function(rest) if ns.RunDebug then ns.RunDebug(rest or "") end end,
+})
+
 local logout = CreateFrame("Frame")
 logout:RegisterEvent("PLAYER_LOGOUT")
 logout:SetScript("OnEvent", function() if before then Kit.client.Preview(nil) end end)
