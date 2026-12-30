@@ -1,5 +1,12 @@
 Unreleased
 
+Fixed
+- Walking routes from Grand Navigator now use its steered aim directly when following the same destination, keeping the compass pointer in lockstep with Grand Navigator's arrow across turns, stairs and stacked floors.
+- Compass-owned walking routes (Next Node, tracked quests and corpse fallback) now pass the player's live floor context and nearest-walkable fallback to Grand Navigator, tighten lookahead on sharp bends and climbs, skip drop/lift segments, and recover cleanly from segment changes or replans without getting stuck on a stale segment.
+- Close-range blending toward a direct bearing only activates when the walking distance itself is short, so markers behind walls, cliffs or on another floor keep following the route.
+- The corpse marker uses a stable internal key and falls back to Grand Navigator's corpse destination (such as a dungeon entrance) when the client reports no corpse position.
+- Newly finished routes update the compass pointer right away even while standing still.
+
 1.0.7 (2026-12-29)
 
 Theme editing moves to Grand Creator Kit, seven more languages are included, and markers get several fixes alongside a small setup tour update.

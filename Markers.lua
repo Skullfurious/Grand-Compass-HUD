@@ -686,6 +686,10 @@ local Path = ns.Path
 Path.onPrice = function()
   if GetTime() - (Path.lastRepick or 0) > 1 then Path.lastRepick = GetTime(); forceRebuild = true end
 end
+-- A walking route finished or updated: re-aim markers on the next tick even while standing still.
+Path.onRoute = function() tickDirty = true end
+-- Grand Navigator's active destination changed: rebuild tracked/corpse markers at the next tick.
+Path.onDest = function() forceRebuild = true end
 
 -- The Next Node pointer: the nearest node not reached recently (of the chosen kind, or any). With a path provider in use, nearest means
 -- shortest walk (the nearest few by straight line are priced by the path provider); otherwise straight-line distance.
@@ -905,21 +909,31 @@ end
 
 -- Corpse and party ----------------------------------------------------------------------------
 -- Corpse: while you are a ghost, C_DeathInfo knows where the body is. It is asked on the current map and its parents,
--- because the corpse may be on a different map than the one you are on now.
+-- because the corpse may be on a different map than the one you are on now. Falls back to Grand Navigator's corpse route
+-- destination (e.g. dungeon entrance) when the client reports no corpse position.
 local function AddCorpse(pm)
-  if not (C_DeathInfo and UnitIsGhost and UnitIsGhost("player")) then return end
-  local list, cur = { pm }, pm
-  for _ = 1, 6 do
-    local info = Try(C_Map.GetMapInfo, cur)
-    if not info or not info.parentMapID or info.parentMapID == 0 then break end
-    cur = info.parentMapID
-    list[#list + 1] = cur
+  if not (UnitIsGhost and UnitIsGhost("player")) then return end
+  if C_DeathInfo then
+    local list, cur = { pm }, pm
+    for _ = 1, 6 do
+      local info = Try(C_Map.GetMapInfo, cur)
+      if not info or not info.parentMapID or info.parentMapID == 0 then break end
+      cur = info.parentMapID
+      list[#list + 1] = cur
+    end
+    for _, m in ipairs(list) do
+      local x, y = XY(Try(C_DeathInfo.GetCorpseMapPosition, m))
+      if x and (x ~= 0 or y ~= 0) then
+        targets[#targets + 1] = { kind = "corpse", key = "corpse", mapID = m, x = x, y = y, label = L["Your Corpse"], primary = true }
+        return
+      end
+    end
   end
-  for _, m in ipairs(list) do
-    local x, y = XY(Try(C_DeathInfo.GetCorpseMapPosition, m))
-    if x and (x ~= 0 or y ~= 0) then
-      targets[#targets + 1] = { kind = "corpse", mapID = m, x = x, y = y, label = L["Your Corpse"], primary = true }
-      return
+  local cont, wx, wy, src = Path.Destination()
+  if cont and src == "corpse" then
+    local x, y = Path.OnMap(cont, wx, wy, pm)
+    if x then
+      targets[#targets + 1] = { kind = "corpse", key = "corpse", mapID = pm, x = x, y = y, label = L["Your Corpse"], primary = true }
     end
   end
 end
