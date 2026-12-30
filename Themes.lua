@@ -170,6 +170,14 @@ end
 -- Name of the saved/built-in theme the current settings (or the given ones) equal, or nil if they match none.
 function ns.MatchTheme(look)
   local snap = look or ns.SnapshotTheme()
+  if not look and ns.db and type(ns.db.pickedTheme) == "string" then
+    local picked = ns.db.pickedTheme
+    local cached = type(ns.db.themeCache) == "table" and ns.db.themeCache.id == Kit.SavedId(picked)
+    if BUILTIN[picked] or Kit.Saved(picked) or cached then
+      local data = ns.GetThemeData(picked)
+      if data and Equal(snap, data) then return picked end
+    end
+  end
   for _, n in ipairs(ns.BuiltinNames) do
     if Equal(snap, ns.GetThemeData(n)) then return n end
   end
@@ -179,12 +187,40 @@ function ns.MatchTheme(look)
   return nil
 end
 
+-- Active flat theme palette for drawing shared effects (scanlines, corner ornaments) on the bar, tooltip and popups.
+function ns.ThemePalette()
+  local prev = Kit.Previewing()
+  if prev then return Kit.Flat(prev) end
+  local id = CurrentId()
+  if id then return Kit.Palette(id, ns.db) end
+  local kept = ns.db and ns.db.themeCache
+  if type(kept) == "table" and type(kept.theme) == "table" then
+    local src = Kit.ToCompass(kept.theme)
+    local full = {}
+    for _, k in ipairs(KEYS) do
+      local v = src[k]
+      if v == nil then v = ns.defaults[k] end
+      full[k] = v
+    end
+    if Equal(ns.SnapshotTheme(), full) then return Kit.Flat(kept.theme) end
+  end
+  return Kit.CompassLook() or Kit.Flat(Kit.Faction())
+end
+
 -- Applies a built-in or saved theme by name.
 function ns.ApplyTheme(name)
   local data = ns.GetThemeData(name)
   if not data then return end
   if name ~= ns.CUSTOM_LOOK and not ns.DaylightOn() and not Kit.Previewing() and not ns.MatchTheme() then ns.db.customLook = ns.SnapshotTheme() end
   for _, k in ipairs(KEYS) do ns.db[k] = data[k] end
+  if name == ns.CUSTOM_LOOK then
+    ns.db.pickedTheme, ns.db.themeCache = nil, nil
+  elseif BUILTIN[name] then
+    ns.db.pickedTheme, ns.db.themeCache = name, nil
+  else
+    ns.db.pickedTheme = name
+    Kit.Theme(Kit.SavedId(name), ns.db) -- cache saved theme so scanlines/ornaments survive without Grand Creator Kit
+  end
   ns.db.daylight, ns.db.preDaylight, ns.db.dayBucket = nil, nil, nil   -- a theme sets every color itself, so Daylight turns off
   ns.Apply()
   ns.TellOthers()
@@ -225,7 +261,15 @@ Kit.Connect({
     local name = Kit.SavedName(id) or id
     if not before then return ns.ApplyTheme(name) end
     local data = ns.GetThemeData(name)
-    if data then before = { look = data } end   -- picked during a preview: it shows when the preview ends
+    if data then
+      before = { look = data }   -- picked during a preview: it shows when the preview ends
+      if BUILTIN[name] then
+        ns.db.pickedTheme, ns.db.themeCache = name, nil
+      elseif name ~= ns.CUSTOM_LOOK then
+        ns.db.pickedTheme = name
+        Kit.Theme(Kit.SavedId(name), ns.db)
+      end
+    end
     ns.TellOthers()
   end,
   Store = function() return ns.db end,

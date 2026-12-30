@@ -179,17 +179,18 @@ end
 local scanPieces = { { NewScan(), bgLin }, { NewScan(), bgRin }, { NewScan(), bgLout }, { NewScan(), bgRout } }
 -- Slow downward drift, same speed as the tooltip's. Runs while scanlines are on. It only moves the texture coordinates of four
 -- textures, so Low-CPU Rendering does not stop it; that setting just slows its updates a little.
-local scanOff, scanAcc = 0, 0
+local scanOff, scanAcc, barScanOn, barScanSpacing = 0, 0, true, 4
 local scanDrift = CreateFrame("Frame")
 scanDrift:SetScript("OnUpdate", function(_, dt)
   local d = db
-  if not d or d.scanlines == false then return end
+  if not d or not barScanOn then return end
   scanAcc = scanAcc + dt
   if scanAcc < (d.optimize and 0.05 or 0.03) then return end
-  scanOff = (scanOff + scanAcc * 8 / 4) % 1
+  local sp = barScanSpacing > 0 and barScanSpacing or 4
+  scanOff = (scanOff + scanAcc * 8 / sp) % 1
   scanAcc = 0
   for _, pc in ipairs(scanPieces) do
-    if pc.w and pc[1]:IsShown() then pc[1]:SetTexCoord(0, pc.w / 16, -scanOff, pc.h / 4 - scanOff) end
+    if pc.w and pc[1]:IsShown() then pc[1]:SetTexCoord(0, pc.w / 16, -scanOff, pc.h / sp - scanOff) end
   end
 end)
 
@@ -1089,16 +1090,23 @@ function ns.Apply()
     grad(bgRout, mid, op, cE, edgeMul)
   end
 
-  -- Scanline pieces copy each background piece's rectangle and alpha ramp.
-  local SA = 0.28
+  -- Scanline pieces copy each background piece's rectangle and alpha ramp, honoring active ThemeKit scanline settings.
+  local pal = ns.ThemePalette and ns.ThemePalette() or nil
+  local previewing = ns.ThemeKit and ns.ThemeKit.Previewing and ns.ThemeKit.Previewing() ~= nil
+  local themeScanOn = not pal or pal.scanlines ~= false
+  local allowScan = (previewing and themeScanOn) or (db.scanlines ~= false and themeScanOn)
+  local SA = pal and pal.scanlineAlpha or 0.28
+  local sc = pal and pal.scanlineColor or { 0, 0, 0 }
+  local sp = pal and pal.scanlineSpacing or 4
+  barScanOn, barScanSpacing = allowScan and SA > 0, sp
   local function scanGrad(t, c1, m1, c2, m2)
-    t:SetGradient("HORIZONTAL", CreateColor(0, 0, 0, SA * c1[4] * m1), CreateColor(0, 0, 0, SA * c2[4] * m2))
+    t:SetGradient("HORIZONTAL", CreateColor(sc[1], sc[2], sc[3], SA * c1[4] * m1), CreateColor(sc[1], sc[2], sc[3], SA * c2[4] * m2))
   end
   local gset = {
     { mid, op, cC, op }, { cC, op, mid, op }, { cE, edgeMul, mid, op }, { mid, op, cE, edgeMul } }
   for i, pc in ipairs(scanPieces) do
     local st, bgp = pc[1], pc[2]
-    local on = db.scanlines ~= false and bgp:IsShown()
+    local on = barScanOn and bgp:IsShown()
     st:SetShown(on)
     if on then
       st:ClearAllPoints()
@@ -1108,9 +1116,11 @@ function ns.Apply()
       local widths = { inner, inner, half - inner, half - inner }
       local w, h = widths[i], db.height
       pc.w, pc.h = max(w, 1), h
-      st:SetTexCoord(0, pc.w / 16, -scanOff, h / 4 - scanOff)
+      st:SetTexCoord(0, pc.w / 16, -scanOff, h / sp - scanOff)
     end
   end
+  if ns.TipRefresh then ns.TipRefresh() end
+  if ns.TipColorsChanged then ns.TipColorsChanged() end
 
   if ns.MarkersStyle then ns.MarkersStyle() end   -- icon size/colors may have changed (settings or theme)
   root:EnableMouse(true)   -- right-click opens the marker menu; the XP strip has its own hover frame

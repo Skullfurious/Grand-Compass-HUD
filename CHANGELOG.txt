@@ -1,6 +1,7 @@
 Unreleased
 
 Added
+- Theme Scanlines and Corner Ornaments: the compass bar, XP hover tooltip, and Tooltip Colors popup now honor ThemeKit's scanline settings (enable/disable, opacity, pixel spacing, and tint color) and corner ornaments toggle from Grand Creator Kit, updating live during theme previews and preserving saved theme effects when Grand Creator Kit is disabled.
 - Party Portrait Arrows (moved from Grand Navigator, works standalone): draws a class-colored direction arrow on each party member's portrait (FlareUI tiles or Blizzard PartyFrame) pointing toward them, plus a matching arrow on TargetFrame and FocusFrame when a party member is targeted or focused. Configurable in settings and the right-click marker menu (enable/disable, Target & Focus portrait toggle, flat or 4 3D arrow shapes, and size).
 - Shared Grand Minimap Button: one movable, theme-colored button on the minimap with a hover/click tray that opens settings for every installed Grand addon (or opens Grand Compass HUD settings directly when installed alone). Drag to move around the minimap, right-click to hide, or toggle Grand Minimap Button in settings (synced across all Grand addons).
 - Standardized slash commands: added `/grandcompass` alongside `/gcompass`, and added the shared `/gdebug` command (`/gdebug` prints a concise status for each installed Grand addon; `/gdebug compass` runs `/gcompass debug`).

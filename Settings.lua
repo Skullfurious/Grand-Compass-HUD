@@ -1100,6 +1100,11 @@ local function BuildTipColors()
   refreshers[#refreshers + 1] = function()
     local on = ns.db.tipAuto ~= false
     for _, r in ipairs(rows) do r.Dim(on) end
+    local pal = ns.ThemePalette and ns.ThemePalette() or nil
+    if Kit and pal then
+      Kit.ApplyScanlines(f, pal, { inset = 1, layer = "BACKGROUND", sublevel = 1, alphaScale = 0.50 })
+      Kit.ApplyCornerOrnaments(f, pal, { size = 10, thickness = 1.5, inset = 4, alpha = 0.80 })
+    end
   end
   Button(f, "Replay Sample", 14, y - 8, 130, function() if ns.TipPreview then ns.TipPreview(true) end end)
   Button(f, "Close", 156, y - 8, 130, function() f:Hide() end)

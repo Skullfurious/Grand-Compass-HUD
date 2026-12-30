@@ -267,10 +267,11 @@ function ns.TipUpdate(f, dt)
     f.tails[i]:SetAlpha(side and ends * pa or ends)
   end
 
-  -- scanlines: tile the 16 x 4 image across the tooltip, drifting downward
-  if FX("scan") then
-    local v0 = ((ns.db.tipAnim == false) and 0 or (t * P("scanSpeed") / 4)) % 1
-    f.scan:SetTexCoord(0, (W - 4) / 16, -v0, (h - 2) / 4 - v0)
+  -- scanlines: tile the 16 x 4 image across the tooltip at the theme's spacing, drifting downward
+  if f.scanOn then
+    local sp = f.scanSpacing or 4
+    local v0 = ((ns.db.tipAnim == false) and 0 or (t * P("scanSpeed") / sp)) % 1
+    f.scan:SetTexCoord(0, (W - 4) / 16, -v0, (h - 2) / sp - v0)
   end
 
   -- XP bar
@@ -386,10 +387,19 @@ function ns.TipShow(owner, d, point, restart, preview)
   PaintTails(f, ec)
   local tc, cc = K.text, K.title
 
+  local pal = ns.ThemePalette and ns.ThemePalette() or nil
+  local previewing = Kit and Kit.Previewing and Kit.Previewing() ~= nil
+  local themeScanOn = not pal or pal.scanlines ~= false
+  local scanOn = (previewing and themeScanOn) or (FX("scan") and themeScanOn)
+  local scanAlpha = (pal and pal.scanlineAlpha) or P("scanAlpha")
+  local scanCol = (pal and pal.scanlineColor) or (Lum(K.bg) > 0.4 and { 0.3, 0.3, 0.3 } or { 0, 0, 0 })
+  f.scanOn = scanOn and scanAlpha > 0
+  f.scanSpacing = (pal and pal.scanlineSpacing) or 4
   f.glow:SetShown(FX("glow")); f.glow:SetVertexColor(ac[1], ac[2], ac[3], P("glowAlpha"))
   f.shade:SetShown(FX("shade")); f.shade:SetVertexColor(0, 0, 0, P("shadeAlpha"))
-  f.scan:SetShown(FX("scan")); f.scan:SetVertexColor(Lum(K.bg) > 0.4 and 0.3 or 0, Lum(K.bg) > 0.4 and 0.3 or 0, Lum(K.bg) > 0.4 and 0.3 or 0, P("scanAlpha"))
-  local nb = FX("brackets")
+  f.scan:SetShown(f.scanOn); f.scan:SetVertexColor(scanCol[1], scanCol[2], scanCol[3], scanAlpha)
+  local themeCorners = not pal or pal.cornerOrnaments ~= false
+  local nb = (previewing and themeCorners) or (FX("brackets") and themeCorners)
   for i = 1, 4 do c.brackets[i]:SetShown(nb); c.brackets[i]:SetVertexColor(ac[1], ac[2], ac[3], P("bracketAlpha")) end
 
   local fs = db.fontSize or 14
@@ -480,6 +490,27 @@ function ns.TipShow(owner, d, point, restart, preview)
   f:Show()
   ns.TipUpdate(f, 0)
   return true
+end
+
+-- Re-applies active ThemeKit scanline and corner ornament settings to the tooltip while it is open.
+function ns.TipRefresh()
+  if not (tip and tip:IsShown() and ns.db) then return end
+  local f, c = tip, tip.c
+  local K = Colors()
+  local pal = ns.ThemePalette and ns.ThemePalette() or nil
+  local previewing = Kit and Kit.Previewing and Kit.Previewing() ~= nil
+  local themeScanOn = not pal or pal.scanlines ~= false
+  local scanOn = (previewing and themeScanOn) or (FX("scan") and themeScanOn)
+  local scanAlpha = (pal and pal.scanlineAlpha) or P("scanAlpha")
+  local scanCol = (pal and pal.scanlineColor) or (Lum(K.bg) > 0.4 and { 0.3, 0.3, 0.3 } or { 0, 0, 0 })
+  f.scanOn = scanOn and scanAlpha > 0
+  f.scanSpacing = (pal and pal.scanlineSpacing) or 4
+  f.scan:SetShown(f.scanOn); f.scan:SetVertexColor(scanCol[1], scanCol[2], scanCol[3], scanAlpha)
+  local themeCorners = not pal or pal.cornerOrnaments ~= false
+  local nb = (previewing and themeCorners) or (FX("brackets") and themeCorners)
+  local ac = K.accent
+  for i = 1, 4 do c.brackets[i]:SetShown(nb); c.brackets[i]:SetVertexColor(ac[1], ac[2], ac[3], P("bracketAlpha")) end
+  ns.TipUpdate(f, 0)
 end
 
 -- Leaving the bar: hide after a moment (cancelled if the mouse is back), or at once with `now`.
