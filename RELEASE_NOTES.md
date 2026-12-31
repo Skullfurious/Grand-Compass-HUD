@@ -1,13 +1,14 @@
-Theme editing moves to Grand Creator Kit, seven more languages are included, and markers get several fixes alongside a small setup tour update.
+Added
+- Theme Scanline Scroll & Speed: the compass bar and XP hover tooltip now honor ThemeKit's `scanlineScroll` and `scanlineSpeed` (default 8 px/s downward) settings from Grand Creator Kit, pausing scanline drift when scrolling is switched off and matching scroll speed across all Grand addons.
+- Shared Settings & Weather Registration: registered Grand Compass HUD's key boolean toggles in `GrandThemeLink.settings` (with live language updates) so addons like Grand Spotlight can search and toggle them safely, and registered the compass bar and XP hover tooltip bounding boxes in `GrandThemeLink.weather` for ambient weather interactions.
+- Theme Scanlines and Corner Ornaments: the compass bar, XP hover tooltip, and Tooltip Colors popup now honor ThemeKit's scanline settings (enable/disable, opacity, pixel spacing, and tint color) and corner ornaments toggle from Grand Creator Kit, updating live during theme previews and preserving saved theme effects when Grand Creator Kit is disabled.
+- Party Portrait Arrows (moved from Grand Navigator, works standalone): draws a class-colored direction arrow on each party member's portrait (FlareUI tiles or Blizzard PartyFrame) pointing toward them, plus a matching arrow on TargetFrame and FocusFrame when a party member is targeted or focused. Configurable in settings and the right-click marker menu (enable/disable, Target & Focus portrait toggle, flat or 4 3D arrow shapes, and size).
+- Shared Grand Minimap Button: one movable, theme-colored button on the minimap with a hover/click tray that opens settings for every installed Grand addon (or opens Grand Compass HUD settings directly when installed alone). Drag to move around the minimap, right-click to hide, or toggle Grand Minimap Button in settings (synced across all Grand addons).
+- Standardized slash commands: added `/grandcompass` alongside `/gcompass`, and added the shared `/gdebug` command (`/gdebug` prints a concise status for each installed Grand addon; `/gdebug compass` runs `/gcompass debug`).
 
-Themes. Creating, editing, deleting, importing and exporting themes moved to Grand Creator Kit, along with the color, font, height and layout controls. Grand Compass HUD keeps the Theme picker, Daylight: Auto Colors, bar width and display toggles in /gcompass, and adds a Create Themes button to open Grand Creator Kit plus a shared Match All Grand Addons switch that keeps every installed Grand addon on the same theme. Themes saved in earlier versions stay in the Theme list, and any unsaved custom settings remain available as "Your Custom Look".
-
-Languages. Added translations for German (deDE), Spanish (esES, also used for esMX), Korean (koKR), Portuguese (ptBR, also used for ptPT), Russian (ruRU), Simplified Chinese (zhCN) and Traditional Chinese (zhTW), and updated French (frFR). Cyrillic, Korean and Chinese languages automatically use a matching game font when a default Latin font is active; custom fonts stay untouched.
-
-Waypoint. When Grand Navigator is the active walking route addon, its destination appears on the bar as a Waypoint marker even when the game is not tracking it (such as an untracked map pin, a /gn way point or a quest with no native position).
-
-Next Node. The Next Node pointer is hidden while you are dead or a ghost, displays the herb, ore or chest symbol for the node it points to, and defaults to a smaller size that matches quest objective icons.
-
-Corpse marker. Your corpse marker draws above every other icon on the bar and is 25% larger.
-
-Setup tour. The previous and next buttons on the "Choose a look" page are smaller. The active theme swatch is drawn above its neighbors and grows evenly from its center.
+Fixed
+- Walking routes from Grand Navigator now use its steered aim directly when following the same destination, keeping the compass pointer in lockstep with Grand Navigator's arrow across turns, stairs and stacked floors.
+- Compass-owned walking routes (Next Node, tracked quests and corpse fallback) now pass the player's live floor context and nearest-walkable fallback to Grand Navigator, tighten lookahead on sharp bends and climbs, skip drop/lift segments, and recover cleanly from segment changes or replans without getting stuck on a stale segment.
+- Close-range blending toward a direct bearing only activates when the walking distance itself is short, so markers behind walls, cliffs or on another floor keep following the route.
+- The corpse marker uses a stable internal key and falls back to Grand Navigator's corpse destination (such as a dungeon entrance) when the client reports no corpse position.
+- Newly finished routes update the compass pointer right away even while standing still.

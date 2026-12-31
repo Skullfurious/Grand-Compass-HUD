@@ -1,4 +1,4 @@
-Unreleased
+1.0.8 (2026-12-30)
 
 Added
 - Theme Scanline Scroll & Speed: the compass bar and XP hover tooltip now honor ThemeKit's `scanlineScroll` and `scanlineSpeed` (default 8 px/s downward) settings from Grand Creator Kit, pausing scanline drift when scrolling is switched off and matching scroll speed across all Grand addons.
