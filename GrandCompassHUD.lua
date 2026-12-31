@@ -182,7 +182,8 @@ end
 local scanPieces = { { NewScan(), bgLin }, { NewScan(), bgRin }, { NewScan(), bgLout }, { NewScan(), bgRout } }
 -- Slow downward drift matching ThemeKit's scanline scroll settings. Runs while scanlines and scroll are on. It only
 -- moves the texture coordinates of four textures, so Low-CPU Rendering just slows its updates a little.
-local scanOff, scanAcc, barScanOn, barScanSpacing, barScanScroll, barScanSpeed = 0, 0, true, 4, true, 8
+local DEFAULT_SCAN_SPEED = (ns.ThemeKit and ns.ThemeKit.SCANLINE_DEFAULTS and ns.ThemeKit.SCANLINE_DEFAULTS.speed) or 2
+local scanOff, scanAcc, barScanOn, barScanSpacing, barScanScroll, barScanSpeed = 0, 0, true, 4, true, DEFAULT_SCAN_SPEED
 local scanDrift = CreateFrame("Frame")
 scanDrift:SetScript("OnUpdate", function(_, dt)
   local d = db
@@ -190,7 +191,7 @@ scanDrift:SetScript("OnUpdate", function(_, dt)
   scanAcc = scanAcc + dt
   if scanAcc < (d.optimize and 0.05 or 0.03) then return end
   local sp = barScanSpacing > 0 and barScanSpacing or 4
-  local spd = barScanSpeed > 0 and barScanSpeed or 8
+  local spd = barScanSpeed > 0 and barScanSpeed or DEFAULT_SCAN_SPEED
   scanOff = (scanOff + scanAcc * spd / sp) % 1
   scanAcc = 0
   for _, pc in ipairs(scanPieces) do
@@ -1107,7 +1108,7 @@ function ns.Apply()
   local sc = pal and pal.scanlineColor or { 0, 0, 0 }
   local sp = pal and pal.scanlineSpacing or 4
   local scScroll = not pal or pal.scanlineScroll ~= false
-  local scSpeed = (pal and pal.scanlineSpeed) or 8
+  local scSpeed = (pal and pal.scanlineSpeed) or DEFAULT_SCAN_SPEED
   barScanOn, barScanSpacing, barScanScroll, barScanSpeed = allowScan and SA > 0, sp, scScroll, scSpeed
   if not barScanScroll then scanOff, scanAcc = 0, 0 end
   scanDrift:SetShown(barScanOn and barScanScroll)

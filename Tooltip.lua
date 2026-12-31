@@ -20,7 +20,7 @@ local MEDIA = "Interface\\AddOns\\GrandCompassHUD\\media\\"
 local DEFAULTS = {
   slideDur = 0.7, slideDist = 24, growDur = 0.5, linesDur = 0.5, fillDur = 1.2,
   shimmerSpeed = 1, pulseSpeed = 1, spinSpeed = 1, spinRamp = 6, spinShake = 2, ringSpeed = 1,
-  glowAlpha = 0.50, shadeAlpha = 0.45, scanAlpha = 0.30, scanSpeed = 8, bracketAlpha = 0.80,
+  glowAlpha = 0.50, shadeAlpha = 0.45, scanAlpha = 0.30, scanSpeed = 2, bracketAlpha = 0.80,
   scale = 1, borderStyle = 2, sampleXP = 0.37,
 }
 
