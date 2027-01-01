@@ -15,7 +15,7 @@ Grand Compass HUD places a rotating compass across the top of your screen with c
 - **Built-In Gathering & Rare Databases** — Ships ready to use with ~12,200 herbs, ~6,700 ore veins, ~2,370 chests, and ~420 rare NPCs (including spawn points and patrol paths), plus local 30-minute rare kill memory.
 - **Next Node & Highlight Node** — Guides you to the nearest unvisited gathering node and highlights the world object upon arrival (restoring game targeting CVars cleanly when disabled).
 - **Walking-Route Awareness** — Pairs with **Grand Navigator** (preferred), **PathLab**, or **Shortest Path Forever** to rank nodes by walking distance and steer along walkable paths. When following the same destination as Grand Navigator, uses `GrandNavigatorAPI.Aim()` directly so the compass pointer stays aligned across turns, stairs, and stacked floors.
-- **Shared Hub, Spotlight & Ambient Weather** — Includes **Match All Grand Addons**, registers with the shared **Grand Minimap Button** hub, exposes live boolean toggles for **Grand Spotlight** `[Setting]` search, and registers the compass bar and XP tooltip with **Grand Weather UI**.
+- **Shared Hub, Spotlight & Ambient Weather** — Includes **Match All Grand Addons**, registers with the shared **Grand Minimap Button** hub, exposes live boolean toggles for **Grand Spotlight** `[Setting]` search, and registers the compass bar and XP tooltip with **Grand Dynamic Interface Events**.
 - **9 Languages** — English, German (`deDE`), Spanish (`esES` / `esMX`), French (`frFR`), Korean (`koKR`), Brazilian Portuguese (`ptBR` / `ptPT`), Russian (`ruRU`), Simplified Chinese (`zhCN`), and Traditional Chinese (`zhTW`). Switches live without a reload, with automatic Cyrillic/CJK font fallback.
 
 ---
@@ -73,7 +73,7 @@ All seven Grand addons work standalone and connect automatically when installed 
 - **Grand Notifier** — Real-time combat, whisper, auction, mail, group, and character alerts with a swipeable tray and movable bell.
 - **Grand Radar** — Standalone vector overlay map showing walls, roads, solid objects, contours, and quest or service marks.
 - **Grand Spotlight** — Quick-search bar (`Ctrl+Space`) for slash commands, addon settings, live Grand addon `[Setting]` toggles, safe `[CVar]` toggles, and optional QuestieDB NPCs, quests, services, and places.
-- **Grand Weather UI** — Optional snow, rain, ashes and cinders over the interface, by zone and by the weather in the game.
+- **Grand Dynamic Interface Events** — Optional snow, rain, ashes and cinders over the interface, by zone and by the weather in the game.
 
 Other optional integrations:
 
