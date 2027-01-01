@@ -1,4 +1,4 @@
-Unreleased
+1.0.9 (2027-01-01)
 
 Fixed
 - Restored full-resolution 3D direction arrows on party, target and focus portraits.
