@@ -1,97 +1,83 @@
 # Grand Compass HUD
 
-**A themeable rotating compass bar with an integrated XP fill, party portrait arrows, and quest, rare, party, waypoint, and gathering markers for World of Warcraft Forever (`1.60.1 / 1.60.2`, Interface `16001`).**
+A rotating compass bar for the top of your screen in World of Warcraft Forever (`1.60.1 / 1.60.2`, Interface `16001`). It shows cardinal directions, degree ticks, an optional XP bar, and distance-scaled markers for quests, waypoints, party members, rares, and gathering nodes.
 
-Grand Compass HUD places a rotating compass across the top of your screen with cardinal directions, degree ticks, fading hairline borders, customizable themes, and distance-scaled world markers.
+![Waypoint tracking](docs/GrandCompassHUD.gif)
 
----
+## Compass, XP, and Quests
 
-## Highlights
+You can turn on an experience bar built straight into the compass, with kill XP per hour shown when you hover over it. Quest icons pull from Questie when installed (click any quest icon on the bar to focus it) or fall back to Blizzard's built-in quest markers. When you have a destination set in Grand Navigator, the compass tracks that waypoint and follows turns, stairs, and stacked floors, and it also falls back to Grand Navigator's corpse route if the client does not report your corpse position.
 
-- **Rotating Compass & Built-In XP Bar** — `N / E / S / W` headings, tick marks, degrees, and an optional experience progress fill built directly into the bar, with kill XP/hour in the hover tooltip.
-- **Party Portrait Arrows** — Works standalone to draw class-colored direction arrows on each party member's portrait (FlareUI tiles or Blizzard PartyFrame) plus matching arrows on TargetFrame and FocusFrame when targeting or focusing a party member. Configurable in settings and the right-click marker menu (enable/disable, Target & Focus toggle, flat or 4 3D arrow shapes, and size).
-- **24 Built-In Themes, Scanlines & Corner Ornaments** — Includes 24 built-in themes, Daylight: Auto Colors, and custom themes created in **Grand Creator Kit**. The compass bar, XP hover tooltip, and Tooltip Colors popup honor theme-controlled scanlines (toggle, opacity, pixel spacing, tint color, scrolling, and scroll speed) and corner ornaments, updating live during Creator Kit previews and persisting standalone.
-- **Quest, Waypoint, Party & Corpse Tracking** — Integrates with **Questie** (scaling icons by distance, highlighting the focused quest, and focusing a quest on click) or falls back to native quest markers. Displays a Waypoint marker for **Grand Navigator** destinations and falls back to Grand Navigator's corpse destination when the client reports no corpse position.
-- **Built-In Gathering & Rare Databases** — Ships ready to use with ~12,200 herbs, ~6,700 ore veins, ~2,370 chests, and ~420 rare NPCs (including spawn points and patrol paths), plus local 30-minute rare kill memory.
-- **Next Node & Highlight Node** — Guides you to the nearest unvisited gathering node and highlights the world object upon arrival (restoring game targeting CVars cleanly when disabled).
-- **Walking-Route Awareness** — Pairs with **Grand Navigator** (preferred), **PathLab**, or **Shortest Path Forever** to rank nodes by walking distance and steer along walkable paths. When following the same destination as Grand Navigator, uses `GrandNavigatorAPI.Aim()` directly so the compass pointer stays aligned across turns, stairs, and stacked floors.
-- **Shared Hub, Spotlight & Ambient Weather** — Includes **Match All Grand Addons**, registers with the shared **Grand Minimap Button** hub, exposes live boolean toggles for **Grand Spotlight** `[Setting]` search, and registers the compass bar and XP tooltip with **Grand Dynamic Interface Events**.
-- **9 Languages** — English, German (`deDE`), Spanish (`esES` / `esMX`), French (`frFR`), Korean (`koKR`), Brazilian Portuguese (`ptBR` / `ptPT`), Russian (`ruRU`), Simplified Chinese (`zhCN`), and Traditional Chinese (`zhTW`). Switches live without a reload, with automatic Cyrillic/CJK font fallback.
+![XP and quest details](docs/GrandCompassHUD-Tooltips.gif)
 
----
+## Party Direction Arrows
+
+Grand Compass HUD works on its own to draw class-colored direction arrows on your party members' portraits, supporting both Blizzard party frames and FlareUI tiles. You can also enable matching arrows on Target and Focus frames when targeting or focusing someone in your group. Arrow style (flat or four 3D shapes), size, and toggles are all in settings and the right-click menu.
+
+![Party direction arrows](docs/GrandCompassHUD-Party.gif)
+
+## Themes and Time of Day
+
+Ships with 24 built-in themes plus Daylight: Auto Colors, which shifts the bar palette with the in-game clock. If you also use Grand Creator Kit, custom themes, scanlines, and corner ornaments apply live to the compass bar and XP tooltip and stay saved even if you later turn Creator Kit off.
+
+![Time of day colors](docs/GrandCompassHUD-Time.gif)
+
+![Built-in and custom themes](docs/GrandCompassHUD-Themes.gif)
+
+## Gathering and Rares
+
+Comes ready to use with roughly 12,200 herbs, 6,700 ore veins, 2,370 chests, and 420 rare NPCs (with spawn points and patrol paths), plus a local 30-minute memory for killed rares.
+
+- **Next Node and Highlight Node** guide you to the closest unvisited node and highlight the object once you reach it, restoring targeting CVars when turned off.
+- **Walking-route awareness** pairs with Grand Navigator (preferred), PathLab, or Shortest Path Forever to rank nodes by actual walking distance instead of a straight line. Pick your provider under Data Sources in the right-click menu.
+- **Optional sync** lets you merge personal discoveries from GatherLite or GatherMate2 (`Refresh Gathering Data`), and automatically respects rare kills recorded by RareScanner.
 
 ## Installation
 
-1. Extract `GrandCompassHUD` into `World of Warcraft\_forever_\Interface\AddOns\` so that `GrandCompassHUD.toc` sits directly at:
-   `AddOns\GrandCompassHUD\GrandCompassHUD.toc`
-   *(Watch out for Windows "Extract All" creating an extra nested folder.)*
-2. Fully restart the game client and verify **Grand Compass HUD** is enabled on the character select screen.
-3. Open settings with `/gcompass` (or `/grandcompass`), via the shared **Grand Minimap Button**, or right-click the compass bar for the Quick Menu.
+1. Extract `GrandCompassHUD` into `World of Warcraft\_forever_\Interface\AddOns\` so that `GrandCompassHUD.toc` sits at `AddOns\GrandCompassHUD\GrandCompassHUD.toc`.
+2. Restart the game client and enable **Grand Compass HUD** on the character select screen.
+3. Open settings with `/gcompass` (or `/grandcompass`), click the shared **Grand Minimap Button**, or right-click the compass bar for the quick menu.
 
-### Upgrading from CHUD
+**Upgrading from CHUD:** Grand Compass HUD used to be called CHUD. Delete the old `CHUD` folder so you do not get two bars. To keep your old settings and themes, close the game and copy `WTF\Account\<YourAccount>\SavedVariables\CHUD.lua` to `GrandCompassHUD.lua`. Old theme codes still import in Grand Creator Kit.
 
-Grand Compass HUD was renamed from **CHUD**. Remove the old `CHUD` folder so two bars do not render. To carry over your settings and saved themes, close the game and copy:
-`WTF\Account\<YourAccount>\SavedVariables\CHUD.lua` -> `GrandCompassHUD.lua`
-Legacy theme codes still import in Grand Creator Kit, and the slash command is now `/gcompass` (or `/grandcompass`).
+## Commands
 
----
-
-## Commands & Controls
-
-| Action / Command | What It Does |
+| Command / Action | What it does |
 |---|---|
-| `/gcompass` (or `/grandcompass`) | Open the Grand Compass HUD settings panel |
-| **Shared Grand Minimap Button** | Open settings for any installed Grand addon (or Grand Compass HUD directly when standalone) |
-| **Right-click the bar** | Open the Quick Menu (markers, party portrait arrows, unlock, center, Data Sources) |
-| **Click a quest icon** | Focus that quest on the compass |
-| `/gcompass unlock` / `lock` | Move the compass freely or lock it in place |
-| `/gcompass center` | Re-center the compass horizontally |
-| `/gcompass reset` | Restore default position and settings |
-| `/gcompass install` | Re-run the first-time setup tour (after confirmation) |
-| `/gcompass debug` | Open a copyable diagnostics window for bug reports (also `/gdebug compass`) |
-| `/gdebug` | Print a concise status summary for every installed Grand addon |
-
----
+| `/gcompass` or `/grandcompass` | Open settings |
+| Right-click the bar | Quick menu (markers, party arrows, unlock, center, Data Sources) |
+| Click a quest icon | Focus that quest on the compass |
+| `/gcompass unlock` / `lock` | Move the bar or lock it in place |
+| `/gcompass center` | Center the bar horizontally |
+| `/gcompass reset` | Reset position and settings to defaults |
+| `/gcompass install` | Run the setup tour again |
+| `/gcompass debug` | Open diagnostics for bug reports (also `/gdebug compass`) |
+| `/gdebug` | Print a short status summary for every installed Grand addon |
 
 ## Languages
 
-Grand Compass HUD ships in 9 languages: English, German (`deDE`), Spanish (`esES` / `esMX`), French (`frFR`), Korean (`koKR`), Brazilian Portuguese (`ptBR` / `ptPT`), Russian (`ruRU`), Simplified Chinese (`zhCN`), and Traditional Chinese (`zhTW`).
+Available in 9 languages: English, German (`deDE`), Spanish (`esES` / `esMX`), French (`frFR`), Korean (`koKR`), Brazilian Portuguese (`ptBR` / `ptPT`), Russian (`ruRU`), Simplified Chinese (`zhCN`), and Traditional Chinese (`zhTW`). Change languages under **Size & Fade** in `/gcompass` or during setup; it updates right away without a `/reload` and switches fonts automatically for Cyrillic and CJK.
 
-Pick a language under **Size & Fade** in `/gcompass`, or on the first page of the setup tour. **Automatic** follows your game client; picking a language directly overrides it immediately without a reload and persists across settings resets. Cyrillic, Korean, and Chinese automatically use matching game fonts when a default Latin font is active. Theme names you typed stay as entered, and theme codes remain compatible across languages.
+To add a language, copy `Locales/frFR.lua` to `Locales/<locale>.lua`, update the code and name in `ns.RegisterLocale` at the bottom, translate the values while keeping keys intact, and add the file to `GrandCompassHUD.toc`.
 
-**Adding a language:** copy `Locales/frFR.lua` to `Locales/<locale>.lua`, change the code and name in the `ns.RegisterLocale` call at the foot of the file, translate the values and leave the keys alone, then add the file to `GrandCompassHUD.toc` beside the other locale files. Any untranslated string falls back to English.
+## Other Grand Addons
 
----
+Every Grand addon works on its own. Install more than one and they automatically share themes, Match All Grand Addons, and the Grand Minimap Button:
 
-## Companion Addons & Data Sources
+- [Grand Creator Kit](https://github.com/Skullfurious/Grand-Creator-Kit): custom theme editor with live preview.
+- [Grand Navigator](https://github.com/Skullfurious/Grand-Navigator): walkable navmesh routes and multi-leg travel planning.
+- [Grand Notifier](https://github.com/Skullfurious/GrandNotifier): combat, whisper, auction, mail, and group alerts with a swipeable tray.
+- [Grand Radar](https://github.com/Skullfurious/Grand-Radar): see-through Diablo-style vector map overlay.
+- [Grand Spotlight](https://github.com/Skullfurious/Grand-Spotlight): `Ctrl+Space` quick search for commands, settings, CVars, NPCs, and quests.
+- [Grand Dynamic Interface Events](https://github.com/Skullfurious/Grand-Dynamic-Interface-Events): snow, rain, and drifting fire and ashes over your UI.
 
-All seven Grand addons work standalone and connect automatically when installed together:
+## Credits and License
 
-- **Grand Compass HUD** — Rotating compass bar, integrated XP fill, party portrait arrows, and world markers.
-- **Grand Creator Kit** — Custom theme studio (colors, scanlines, corner ornaments, live preview).
-- **Grand Navigator** — Navmesh pathfinding and multi-leg travel planning across Eastern Kingdoms, Kalimdor, and Zephras Isle; supplies steered `GrandNavigatorAPI.Aim()` waypoints and walking-distance ranking.
-- **Grand Notifier** — Real-time combat, whisper, auction, mail, group, and character alerts with a swipeable tray and movable bell.
-- **Grand Radar** — Standalone vector overlay map showing walls, roads, solid objects, contours, and quest or service marks.
-- **Grand Spotlight** — Quick-search bar (`Ctrl+Space`) for slash commands, addon settings, live Grand addon `[Setting]` toggles, safe `[CVar]` toggles, and optional QuestieDB NPCs, quests, services, and places.
-- **Grand Dynamic Interface Events** — Optional snow, rain, ashes and cinders over the interface, by zone and by the weather in the game.
+- Gathering node data (`NodeData.lua`): derived from GatherLite by Wuild (`GPL-3.0-or-later`).
+- Rare NPC data (`RareData.lua`): merged from RareScanner and Questie.
+- French translation (`Locales/frFR.lua`): contributed by RomainDel.
+- License: GNU General Public License v3.0 or later (see `LICENSE` and `NOTICE.md`). Versions up to `1.0.1` remain available under MIT.
 
-Other optional integrations:
+Creator:
 
-- **Walking Routes:** Pairs with **Grand Navigator** (preferred), **PathLab**, or **Shortest Path Forever**. Choose your preferred provider under **Data Sources** in the right-click menu.
-- **Gathering Refresh:** Built-in node data requires no other addon. Optionally click **Refresh Gathering Data** to merge personal discoveries from **GatherLite** or **GatherMate2** (`GatherMate2_Data`) without modifying those addons.
-- **RareScanner:** Optional; its rare kill records are honored automatically when installed.
-
----
-
-## Credits & Status
-
-- **Node data (`NodeData.lua`):** Derived from **GatherLite** by Wuild (`GPL-3.0-or-later`).
-- **Rare NPC data (`RareData.lua`):** Merged from **RareScanner** (spawns and patrol paths) and **Questie** (names, levels, and additional spawns).
-- **French translation (`Locales/frFR.lua`):** Contributed by **RomainDel**.
-- **Status:** Version `1.0.8` — marker APIs on Forever continue to evolve; please share `/gcompass debug` output with feedback.
-
----
-
-## License
-
-GNU General Public License v3.0 or later. See `LICENSE` and `NOTICE.md`. Versions up to and including `1.0.1` were released under the MIT license and remain available under it.
+![Skullfurious](docs/Skullfurious-Idle.gif)
