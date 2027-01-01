@@ -5,7 +5,7 @@ A compass bar addon for World of Warcraft Forever (Interface 16001). Rules share
 ## Status
 
 - Released: 1.0.8 (`v1.0.8`, tagged and published on GitHub and CurseForge `1806361`). An `Unreleased` section is open in `CHANGELOG.txt`.
-- Latest: unified default scanline scroll speed to 2 px/s (0.5 to 20 px/s range) across the compass bar, XP hover tooltip, and synced `ThemeKit.lua` with physical-pixel snapping and a shared phase clock.
+- Latest: restored 128 px frames for all four 3D portrait arrows. Previously unified default scanline scroll speed to 2 px/s (0.5 to 20 px/s range) across the compass bar, XP hover tooltip, and synced `ThemeKit.lua` with physical-pixel snapping and a shared phase clock.
 - **Next:** decide whether `Locales.lua` can be replaced by the shared runtime the other five addons use, keeping every saved language choice.
 - Backlog: `NEXT_STEPS.md`.
 

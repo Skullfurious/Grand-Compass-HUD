@@ -11,6 +11,8 @@ addons, so that it can work without them installed.
 
 ## Inputs
 
+The four 3D arrow sheets are shared with Grand Navigator by the same author (GPL-3.0-or-later).
+
 Anything Grand Compass HUD includes that it did not write is listed here with its source and terms, and is credited where it is used.
 
 | Input | Used for | Terms |
